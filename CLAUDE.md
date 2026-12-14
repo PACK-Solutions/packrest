@@ -69,11 +69,15 @@ http/dialog) are unavailable there — see the fallback note below.
   - Helpers: `IdCollector` (reuse ids of created resources), `UuidGenerator`
     (UUIDs for form fields), `FieldGenerator` (checksum-valid sample values:
     IBAN/BIC/NIR/SIREN/SIRET) — all topbar tools. `IdPicker` is the in-form
-    counterpart: a button beside every id input (path param or `uuid`/`*_id`
-    body leaf) offering the created and seen ids; parcours `fieldOptions`
-    comboboxes don't get one. For a name in `FETCHABLE_ID_LISTS` (`product_id`)
-    it runs the list itself on first opening and offers a refresh; that input
-    offers those ids only, and no other input offers them.
+    counterpart: a button beside an id input (path param or `uuid`/`*_id`
+    body leaf) offering the created and seen ids of the resources that input
+    accepts — `acceptedResources`: the resource (a collection's last segment)
+    its name identifies in the synced path templates (`person_id` →
+    `individuals`, so `/products/{id}/funds` lists `fund_id`s too), or an
+    `ID_FIELD_ALIASES` entry (`subscriber_id`; a body `id` under `X` is read as
+    `X_id`); no button when none. Parcours
+    `fieldOptions` comboboxes don't get one. For a name in `FETCHABLE_ID_LISTS`
+    (`product_id`) it runs the list itself on first opening and offers a refresh.
   - Parcours (guided flow, behind `/parcours`): `ParcoursStepper` (collapsible
     phase rail), `ParcoursModePanel` (manuel / semi-auto / auto + the auto run's
     controls and the checklist of optional steps to execute),

@@ -290,7 +290,6 @@ export interface FetchableIdList {
 
 // Lists the picker fetches itself, by input name: they rarely change, so they
 // are fetched once and kept as seen ids instead of making the user run them.
-// Their ids are offered on that input only.
 export const FETCHABLE_ID_LISTS: Record<string, FetchableIdList> = {
   product_id: { apiId: "product", operationId: "listProducts", noun: "produits" },
 };
@@ -313,19 +312,105 @@ export interface PickerGroup {
   entries: PickerEntry[];
 }
 
-// A fetchable list and its input belong to each other: product ids offered on
-// a `subscriber_id` would be noise, and so would persons on a `product_id`.
-function isReservedElsewhere(apiId: string, operationId: string, name?: string): boolean {
-  return Object.entries(FETCHABLE_ID_LISTS).some(
-    ([field, l]) => field !== name && l.apiId === apiId && l.operationId === operationId,
-  );
+// Which resource each id belongs to, read from the synced path templates. A
+// resource is named by its collection's last segment (`funds`), so a product's
+// `/products/{product_id}/funds` lists the same funds as `/funds`.
+export interface IdIndex {
+  // param name → the resources it names an item of (`person_id` → individuals)
+  byParam: Map<string, Set<string>>;
+  // "<apiId>::<operationId>" → the resource its listed or created ids belong to
+  byOperation: Map<string, string>;
 }
 
-// The picker's groups for an input named `name`: created ids by API and
-// operation, then each list's seen ids.
-export function pickerGroups(name?: string): PickerGroup[] {
+// Id inputs named after no path param, resolved through the params they mean,
+// as the contracts describe them: a subscriber is a Person API individual, a
+// document lives at /documents/{id}, and a target resource is one of
+// service-request's TargetResourceType.
+const ID_FIELD_ALIASES: Record<string, string[]> = {
+  subscriber_id: ["person_id"],
+  document_id: ["id"],
+  target_resource_id: [
+    "person_id",
+    "contract_id",
+    "premium_id",
+    "periodic_premium_id",
+    "payment_method_id",
+    "fund_switch_id",
+    "surrender_id",
+  ],
+};
+
+function segmentsOf(path: string): string[] {
+  return path.split("?")[0].split("/").filter(Boolean);
+}
+
+const isParam = (segment: string) => /^\{.*\}$/.test(segment);
+
+// The resource whose item `{name}` identifies in `path`, e.g. individuals for
+// person_id in /individuals/{person_id}/submit.
+export function paramResource(path: string, name: string): string | undefined {
+  const segments = segmentsOf(path);
+  const i = segments.indexOf(`{${name}}`);
+  if (i < 1 || isParam(segments[i - 1])) return undefined;
+  return segments[i - 1];
+}
+
+export function buildIdIndex(
+  endpoints: { apiId: string; operationId: string; path: string }[],
+): IdIndex {
+  const byParam = new Map<string, Set<string>>();
+  for (const { path } of endpoints)
+    for (const segment of segmentsOf(path).filter(isParam)) {
+      const name = segment.slice(1, -1);
+      const resource = paramResource(path, name);
+      if (resource) byParam.set(name, (byParam.get(name) ?? new Set()).add(resource));
+    }
+  const known = new Set([...byParam.values()].flatMap((s) => [...s]));
+  const byOperation = new Map<string, string>();
+  // Ids are collected from a GET or POST on a list path only (recordResponseIds).
+  // A POST on a static action of a collection (`/surrenders/full-surrender`)
+  // creates an item of that collection.
+  for (const { apiId, operationId, path } of endpoints) {
+    if (!isCollectionPath(path)) continue;
+    const [parent, last] = segmentsOf(path).slice(-2);
+    const resource = !known.has(last) && parent && known.has(parent) ? parent : last;
+    byOperation.set(`${apiId}::${operationId}`, resource);
+  }
+  return { byParam, byOperation };
+}
+
+// The name an id input is looked up by: a body `id` inside an object `X` is
+// that object's reference, read as `X_id` (service-request's
+// `target_resource.id` → target_resource_id).
+export function idFieldName(name?: string, parentName?: string): string | undefined {
+  return name === "id" && parentName ? `${parentName}_id` : name;
+}
+
+// The resources an id input accepts: the one its own path param identifies,
+// else those its name (or alias) identifies in any path. A body `id` names
+// nothing: it is the id of the resource being created.
+export function acceptedResources(
+  index: IdIndex,
+  name: string | undefined,
+  path?: string,
+): Set<string> {
+  const own = path && name ? paramResource(path, name) : undefined;
+  if (own) return new Set([own]);
+  if (!name || name === "id") return new Set();
+  const params = index.byParam.has(name) ? [name] : (ID_FIELD_ALIASES[name] ?? []);
+  return new Set(params.flatMap((p) => [...(index.byParam.get(p) ?? [])]));
+}
+
+// The picker's groups: created ids by API and operation, then each list's seen
+// ids, keeping only the ids of an `accepted` resource.
+export function pickerGroups(index: IdIndex, accepted: Set<string>): PickerGroup[] {
+  const accepts = (apiId: string, operationId?: string) => {
+    const resource = operationId && index.byOperation.get(`${apiId}::${operationId}`);
+    return !!resource && accepted.has(resource);
+  };
   const groups: PickerGroup[] = [];
-  for (const [apiId, list] of Object.entries(cache)) {
+  for (const [apiId, all] of Object.entries(cache)) {
+    const list = all.filter((e) => accepts(apiId, e.operationId));
     const byOperation = new Map<string, PickerEntry[]>();
     for (const e of list) {
       const entries = byOperation.get(e.label) ?? [];
@@ -338,7 +423,7 @@ export function pickerGroups(name?: string): PickerGroup[] {
   for (const list of Object.values(seenCache)) {
     if (!list.length) continue;
     const { apiId, operationId, operationLabel } = list[0];
-    if (isReservedElsewhere(apiId, operationId, name)) continue;
+    if (!accepts(apiId, operationId)) continue;
     groups.push({
       apiId,
       operationId,
@@ -346,10 +431,7 @@ export function pickerGroups(name?: string): PickerGroup[] {
       entries: list.map((e) => ({ id: e.id, label: e.label, at: e.seenAt })),
     });
   }
-  const own = name ? FETCHABLE_ID_LISTS[name] : undefined;
-  return own
-    ? groups.filter((g) => g.apiId === own.apiId && g.operationId === own.operationId)
-    : groups;
+  return groups;
 }
 
 // An input that holds a resource id: a uuid, or a `*_id` name (the premium

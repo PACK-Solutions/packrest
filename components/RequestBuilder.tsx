@@ -688,6 +688,7 @@ export default function RequestBuilder(props: Props) {
                             {pathParams.length > 0 && (
                               <ParamGroup
                                 title="Path"
+                                endpointPath={path}
                                 params={pathParams}
                                 values={paramValues}
                                 onChange={setParamValues}
@@ -852,11 +853,13 @@ const UNSET_PARAM = "__unset__";
 
 function ParamGroup({
   title,
+  endpointPath,
   params,
   values,
   onChange,
 }: {
   title: string;
+  endpointPath?: string;
   params: OpenApiParameter[];
   values: Record<string, string>;
   onChange: (next: Record<string, string>) => void;
@@ -940,6 +943,7 @@ function ParamGroup({
                   {isIdField(p.name, s) && (
                     <IdPicker
                       name={p.name}
+                      path={endpointPath}
                       onPick={(id) => onChange({ ...values, [p.name]: id })}
                     />
                   )}

@@ -244,10 +244,14 @@ export default function HelpPage() {
             <p className="text-muted-foreground">
               Dans un formulaire, chaque champ d&apos;id (un paramètre de chemin
               ou un champ <code>…_id</code> du corps) a sa propre icône{" "}
-              <em>clé</em> : elle propose, avec une recherche, les ids créés et
-              ceux vus dans les listes, et remplit le champ d&apos;un clic. Sur{" "}
+              <em>clé</em> : elle propose, avec une recherche, les ids créés ou
+              vus dans les listes de la ressource que le champ attend (des
+              personnes sur <code>person_id</code> ou{" "}
+              <code>subscriber_id</code>, des fonds sur <code>fund_id</code>),
+              et remplit le champ d&apos;un clic. Un champ qui ne désigne aucune
+              ressource connue des contrats n&apos;a pas d&apos;icône. Sur{" "}
               <code>product_id</code>, elle charge elle-même la liste des
-              produits la première fois et ne propose que des produits.
+              produits la première fois.
             </p>
           </div>
           <div>

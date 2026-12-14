@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { useFieldOptions } from "@/components/FieldOptionsContext";
 import FieldCombobox from "@/components/FieldCombobox";
 import IdPicker from "@/components/IdPicker";
-import { isIdField } from "@/lib/id-collector";
+import { idFieldName, isIdField } from "@/lib/id-collector";
 
 // Sentinel value for the enum <Select>'s "clear" row — Radix throws on an
 // empty <SelectItem value="">.
@@ -41,6 +41,8 @@ interface Props {
   // Property name and required flag come from the parent object — only
   // forwarded for label rendering.
   name?: string;
+  // The enclosing object's property name, for an id leaf (see idFieldName).
+  parentName?: string;
   required?: boolean;
   /** Whether the field is required within its IMMEDIATE parent object,
    *  independent of ancestor optionality. Drives clear-to-"" vs omit-key so an
@@ -70,6 +72,7 @@ export default function SchemaField({
   value,
   onChange,
   name,
+  parentName,
   required,
   declaredRequired,
   arrayItem,
@@ -230,6 +233,7 @@ export default function SchemaField({
           schema={effective}
           value={value}
           onChange={onChange}
+          name={name}
           label={label}
           hint={hint}
           required={required}
@@ -277,7 +281,7 @@ export default function SchemaField({
                 }}
               />
               {isIdField(name, effective) && (
-                <IdPicker name={name} onPick={onChange} />
+                <IdPicker name={idFieldName(name, parentName)} onPick={onChange} />
               )}
             </div>
           )}
@@ -331,6 +335,7 @@ function ObjectField({
   schema,
   value,
   onChange,
+  name,
   label,
   hint,
   required,
@@ -338,6 +343,7 @@ function ObjectField({
   schema: JsonSchema;
   value: unknown;
   onChange: (next: unknown) => void;
+  name?: string;
   label?: string;
   hint?: string;
   required?: boolean;
@@ -391,6 +397,7 @@ function ObjectField({
           value={obj[propName]}
           onChange={(next) => emit({ ...obj, [propName]: next })}
           name={propName}
+          parentName={name}
           required={childRequired(propName)}
           declaredRequired={requiredSet.has(propName)}
         />

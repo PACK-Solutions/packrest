@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  acceptedResources,
+  buildIdIndex,
   clearCollectedIds,
   collectedIdsFor,
   extractSeenItems,
@@ -7,6 +9,8 @@ import {
   isIdField,
   itemLabel,
   loadSeenIds,
+  idFieldName,
+  paramResource,
   pickerGroups,
   recordCreatedId,
   recordResponseIds,
@@ -225,14 +229,117 @@ describe("recordSeenIds", () => {
   });
 });
 
+const endpoints = [
+  { apiId: "person", operationId: "createIndividual", path: "/individuals" },
+  { apiId: "person", operationId: "getIndividual", path: "/individuals/{person_id}" },
+  { apiId: "person", operationId: "submitIndividual", path: "/individuals/{person_id}/submit" },
+  { apiId: "product", operationId: "listProducts", path: "/products" },
+  { apiId: "product", operationId: "getProduct", path: "/products/{product_id}" },
+  { apiId: "product", operationId: "listFunds", path: "/funds" },
+  { apiId: "product", operationId: "getFund", path: "/funds/{fund_id}" },
+  {
+    apiId: "payment-method",
+    operationId: "listPaymentMethods",
+    path: "/individuals/{person_id}/payment-methods",
+  },
+  {
+    apiId: "payment-method",
+    operationId: "getPaymentMethod",
+    path: "/individuals/{person_id}/payment-methods/{payment_method_id}",
+  },
+  { apiId: "document", operationId: "listDocuments", path: "/documents" },
+  { apiId: "document", operationId: "getDocument", path: "/documents/{id}" },
+  { apiId: "product", operationId: "listProductFunds", path: "/products/{product_id}/funds" },
+  {
+    apiId: "contract",
+    operationId: "requestPartialSurrender",
+    path: "/contracts/{contract_id}/surrenders/partial-surrender",
+  },
+  {
+    apiId: "contract",
+    operationId: "getSurrender",
+    path: "/contracts/{contract_id}/surrenders/{surrender_id}",
+  },
+];
+const index = buildIdIndex(endpoints);
+
+describe("acceptedResources", () => {
+  const accepted = (name?: string, path?: string) => [
+    ...acceptedResources(index, name, path),
+  ];
+
+  it("maps a name to the resource it identifies in the paths", () => {
+    expect(accepted("person_id")).toEqual(["individuals"]);
+    expect(accepted("payment_method_id")).toEqual(["payment-methods"]);
+  });
+
+  it("takes a path param's resource from its own template", () => {
+    expect(accepted("id", "/documents/{id}")).toEqual(["documents"]);
+  });
+
+  it("resolves the contracts' aliases", () => {
+    expect(accepted("subscriber_id")).toEqual(["individuals"]);
+    expect(accepted("document_id")).toEqual(["documents"]);
+    expect(accepted("target_resource_id")).toEqual([
+      "individuals",
+      "contracts",
+      "payment-methods",
+      "surrenders",
+    ]);
+  });
+
+  it("accepts nothing for a body `id` or an unknown name", () => {
+    expect(accepted("id")).toEqual([]);
+    expect(accepted("atom_id")).toEqual([]);
+    expect(accepted(undefined)).toEqual([]);
+  });
+});
+
+describe("paramResource", () => {
+  it("is the list segment before the param", () => {
+    expect(paramResource("/individuals/{person_id}/submit", "person_id")).toBe("individuals");
+  });
+
+  it("is undefined for a param that follows another param", () => {
+    expect(paramResource("/a/{x}/{y}", "y")).toBeUndefined();
+  });
+});
+
+describe("buildIdIndex", () => {
+  it("files a POST on a collection's static action under that collection", () => {
+    expect(index.byOperation.get("contract::requestPartialSurrender")).toBe("surrenders");
+  });
+
+  it("files a scoped list under its resource", () => {
+    expect(index.byOperation.get("product::listProductFunds")).toBe("funds");
+  });
+
+  it("keeps an item action out of the collection", () => {
+    expect(index.byOperation.get("person::submitIndividual")).toBe("submit");
+  });
+});
+
+describe("idFieldName", () => {
+  it("reads a body `id` under an object as that object's reference", () => {
+    expect(idFieldName("id", "target_resource")).toBe("target_resource_id");
+  });
+
+  it("keeps any other name, and a root `id`", () => {
+    expect(idFieldName("fund_id", "allocations")).toBe("fund_id");
+    expect(idFieldName("id")).toBe("id");
+  });
+});
+
 describe("pickerGroups", () => {
   const products = {
     apiId: "product",
     operationId: "listProducts",
     operationLabel: "List Products",
   };
-  const sources = (name?: string) =>
-    pickerGroups(name).map((g) => `${g.apiId} ${g.source}`);
+  const sources = (name: string) =>
+    pickerGroups(index, acceptedResources(index, name)).map(
+      (g) => `${g.apiId} ${g.source}`,
+    );
 
   beforeEach(() => {
     recordCreatedId({
@@ -248,19 +355,37 @@ describe("pickerGroups", () => {
     recordSeenIds(funds, [{ id: "f-1", label: "Fonds euro" }]);
   });
 
-  it("offers only the products on product_id", () => {
+  it("offers only the ids of the field's resource", () => {
     expect(sources("product_id")).toEqual(["product Vus · List Products"]);
+    expect(sources("fund_id")).toEqual(["product Vus · Lister les fonds"]);
+    expect(sources("subscriber_id")).toEqual(["person Créés · Créer une personne"]);
   });
 
-  it("offers everything but the products elsewhere", () => {
-    expect(sources("subscriber_id")).toEqual([
-      "person Créés · Créer une personne",
+  it("offers the funds a product lists on fund_id", () => {
+    recordSeenIds(
+      { apiId: "product", operationId: "listProductFunds", operationLabel: "Fonds du produit" },
+      [{ id: "f-2", label: "Fonds actions" }],
+    );
+    expect(sources("fund_id")).toEqual([
       "product Vus · Lister les fonds",
+      "product Vus · Fonds du produit",
     ]);
   });
 
+  it("offers nothing on a field of another resource", () => {
+    expect(sources("payment_method_id")).toEqual([]);
+  });
+
+  it("drops an id whose operation no contract lists anymore", () => {
+    recordSeenIds(
+      { apiId: "product", operationId: "listRemoved", operationLabel: "Retiré" },
+      [{ id: "x-1" }],
+    );
+    expect(sources("product_id")).toEqual(["product Vus · List Products"]);
+  });
+
   it("carries the created resource's name and origin", () => {
-    expect(pickerGroups("subscriber_id")[0].entries[0]).toMatchObject({
+    expect(pickerGroups(index, acceptedResources(index, "person_id"))[0].entries[0]).toMatchObject({
       id: "p-1",
       label: "Martin Léa",
       origin: "parcours",

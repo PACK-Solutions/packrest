@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { KeyRound, Loader2, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
+  acceptedResources,
+  buildIdIndex,
   COLLECTED_IDS_CHANGED_EVENT,
   extractSeenItems,
   FETCHABLE_ID_LISTS,
@@ -25,10 +27,17 @@ import {
   recordSeenIds,
   seenIdsFor,
   type FetchableIdList,
+  type IdIndex,
   type PickerGroup,
 } from "@/lib/id-collector";
 import { callOperation } from "@/lib/operation-fetch";
-import { findEndpoint, listApiSummaries, loadSpec } from "@/lib/specs";
+import {
+  findEndpoint,
+  listAllEndpoints,
+  listApiSummaries,
+  loadSpec,
+  SPECS_CHANGED_EVENT,
+} from "@/lib/specs";
 
 // The API of the form the picker sits in, listed first. Provided by
 // RequestBuilder; SchemaField has no apiId of its own.
@@ -43,6 +52,42 @@ function ago(at: number): string {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return relative.format(-hours, "hour");
   return relative.format(-Math.round(hours / 24), "day");
+}
+
+// Shared by every picker on the page; dropped after a sync, before the pickers'
+// own listeners reload it (this one is registered first, at module load).
+let indexPromise: Promise<IdIndex> | null = null;
+if (typeof window !== "undefined")
+  window.addEventListener(SPECS_CHANGED_EVENT, () => {
+    indexPromise = null;
+  });
+
+function loadIdIndex(): Promise<IdIndex> {
+  indexPromise ??= listAllEndpoints()
+    .catch(() => [])
+    .then(buildIdIndex);
+  return indexPromise;
+}
+
+function useIdIndex(): IdIndex | null {
+  const [index, setIndex] = useState<IdIndex | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    // A load superseded by a sync must not overwrite the newer index.
+    const load = () => {
+      const p = loadIdIndex();
+      void p.then((i) => {
+        if (!cancelled && p === indexPromise) setIndex(i);
+      });
+    };
+    load();
+    window.addEventListener(SPECS_CHANGED_EVENT, load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(SPECS_CHANGED_EVENT, load);
+    };
+  }, []);
+  return index;
 }
 
 // Runs the list unfiltered and keeps its items as that operation's seen ids.
@@ -72,19 +117,25 @@ async function fetchIdList(list: FetchableIdList): Promise<string | null> {
   }
 }
 
-// Icon button beside an id input: lists every collected id (created and seen),
-// grouped by API then source operation, and hands the picked id to `onPick`.
-// The input itself stays free text. For a name in FETCHABLE_ID_LISTS, the
-// first opening fetches that list when it was never collected, and a button
-// refreshes it.
+// Icon button beside an id input: offers the collected ids of the resources
+// the input accepts (acceptedResources; `path` is the template, for a path
+// param), and renders nothing when it accepts none. For a FETCHABLE_ID_LISTS
+// name, the first opening fetches that list when it was never collected.
 export default function IdPicker({
   name,
+  path,
   onPick,
 }: {
   name?: string;
+  path?: string;
   onPick: (id: string) => void;
 }) {
   const currentApi = useContext(IdPickerApiContext);
+  const index = useIdIndex();
+  const accepted = useMemo(
+    () => (index ? acceptedResources(index, name, path) : new Set<string>()),
+    [index, name, path],
+  );
   const list = name ? FETCHABLE_ID_LISTS[name] : undefined;
   const [open, setOpen] = useState(false);
   const [groups, setGroups] = useState<PickerGroup[]>([]);
@@ -109,12 +160,12 @@ export default function IdPicker({
   }, [open, list]);
 
   useEffect(() => {
-    if (!open) return;
-    const sync = () => setGroups(pickerGroups(name));
+    if (!open || !index) return;
+    const sync = () => setGroups(pickerGroups(index, accepted));
     sync();
     window.addEventListener(COLLECTED_IDS_CHANGED_EVENT, sync);
     return () => window.removeEventListener(COLLECTED_IDS_CHANGED_EVENT, sync);
-  }, [open, name]);
+  }, [open, index, accepted]);
 
   useEffect(() => {
     if (!open) return;
@@ -126,6 +177,8 @@ export default function IdPicker({
       cancelled = true;
     };
   }, [open]);
+
+  if (!accepted.size) return null;
 
   const title = (apiId: string) => titles[apiId] ?? apiId;
   const ordered = [...groups].sort(
@@ -154,7 +207,7 @@ export default function IdPicker({
           <p className="text-muted-foreground p-4 text-center text-sm">
             {fetching && list
               ? `Chargement des ${list.noun}…`
-              : "Aucun id collecté pour l'instant. Les ids apparaissent après une création (POST) ou une liste (GET)."}
+              : "Aucun id collecté pour ce champ. Les ids apparaissent après une création (POST) ou une liste (GET) de la ressource attendue."}
           </p>
         ) : (
           <Command>
