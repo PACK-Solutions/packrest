@@ -5,6 +5,7 @@ import { Copy, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { TOPBAR_TOOL_BUTTON, TOPBAR_TOOL_LABEL } from "@/lib/design";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,8 +55,14 @@ export function FieldGenerator() {
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Générateur de champs">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Générateur de champs"
+              className={TOPBAR_TOOL_BUTTON}
+            >
               <Sparkles className="size-4" />
+              <span className={TOPBAR_TOOL_LABEL}>Valeurs test</span>
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>

@@ -6,7 +6,7 @@
 // call sites keep reading settings/token inline without awaiting.
 
 import { storeGet, storeSet, storeDelete } from "./store";
-import { isPreset } from "./env";
+import { ENV_PRESETS, isPreset } from "./env";
 import type { EnvId, EnvPresetName } from "./env";
 import { defaultEnvColor } from "./design";
 
@@ -72,6 +72,33 @@ export function credentialsFor(
   return custom
     ? { clientId: custom.clientId, clientSecret: custom.clientSecret }
     : { clientId: "", clientSecret: "" };
+}
+
+export function hasCredentials(creds: Credentials): boolean {
+  return Boolean(creds.clientId.trim() && creds.clientSecret.trim());
+}
+
+// The settings with the active environment's credential pair replaced.
+export function withCredentials(settings: Settings, creds: Credentials): Settings {
+  if (isPreset(settings.environment)) {
+    return {
+      ...settings,
+      credentials: { ...settings.credentials, [settings.environment]: creds },
+    };
+  }
+  return {
+    ...settings,
+    customEnvs: settings.customEnvs.map((e) =>
+      e.id === settings.environment ? { ...e, ...creds } : e,
+    ),
+  };
+}
+
+// Human label for an environment: the preset's own label, or the custom env's
+// name.
+export function envLabel(env: EnvId, customEnvs: CustomEnv[]): string {
+  if (isPreset(env)) return ENV_PRESETS[env].label;
+  return customEnvs.find((e) => e.id === env)?.name ?? "Personnalisé";
 }
 
 // Find a custom environment by id (undefined for preset ids / unknown ids).

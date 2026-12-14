@@ -5,6 +5,7 @@ import { Copy, Dices, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { TOPBAR_TOOL_BUTTON, TOPBAR_TOOL_LABEL } from "@/lib/design";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,8 +49,10 @@ export function UuidGenerator() {
               variant="ghost"
               size="icon"
               aria-label="Générateur d'UUID"
+              className={TOPBAR_TOOL_BUTTON}
             >
               <Dices className="size-4" />
+              <span className={TOPBAR_TOOL_LABEL}>UUID</span>
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>

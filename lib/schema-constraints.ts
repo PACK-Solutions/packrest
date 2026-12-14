@@ -7,43 +7,95 @@ export type ConstraintTone = "type" | "format" | "constraint" | "pattern";
 export interface ConstraintDescriptor {
   label: string;
   tone: ConstraintTone;
+  detail?: string; // shown on hover: the raw regex behind « format imposé »
 }
 
-// Turns a JSON Schema into an ordered list of short, technical descriptors
-// (OpenAPI keyword style) surfaced next to a field so the user knows the type
-// and constraints to respect. Pure — no React — so both the body form
-// (SchemaField) and the query/path params (ParamGroup) can reuse it.
+// Plain-language labels for the formats a user has to type by hand. A numeric
+// format (int32, double…) is left out: the number input already constrains it.
+const FORMAT_LABELS: Record<string, string> = {
+  uuid: "identifiant (UUID)",
+  date: "date",
+  "date-time": "date et heure",
+  time: "heure",
+  email: "e-mail",
+  uri: "adresse web",
+  url: "adresse web",
+  binary: "fichier",
+  ipv4: "adresse IPv4",
+  ipv6: "adresse IPv6",
+};
+
+const NUMERIC_FORMATS = new Set(["int32", "int64", "float", "double"]);
+
+// These formats imply their length (a uuid is 36 characters, a date or time
+// follows its pattern), so a length badge would only repeat the format.
+const FIXED_LENGTH_FORMATS = new Set(["uuid", "date", "date-time", "time"]);
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n > 1 ? "s" : ""}`;
+}
+
+// « 2 à 50 caractères », « 50 caractères max », « exactement 2 caractères ».
+function range(min: number | undefined, max: number | undefined, word: string): string | undefined {
+  if (min != null && max != null)
+    return min === max ? `exactement ${plural(max, word)}` : `${min} à ${plural(max, word)}`;
+  if (max != null) return `${plural(max, word)} max`;
+  if (min != null) return `${plural(min, word)} min`;
+  return undefined;
+}
+
+function bound(schema: JsonSchema): string | undefined {
+  const low =
+    schema.exclusiveMinimum != null
+      ? { n: schema.exclusiveMinimum, strict: true }
+      : schema.minimum != null
+        ? { n: schema.minimum, strict: false }
+        : undefined;
+  const high =
+    schema.exclusiveMaximum != null
+      ? { n: schema.exclusiveMaximum, strict: true }
+      : schema.maximum != null
+        ? { n: schema.maximum, strict: false }
+        : undefined;
+  if (low && high && !low.strict && !high.strict) return `entre ${low.n} et ${high.n}`;
+  const parts = [
+    low && (low.strict ? `supérieur à ${low.n}` : `${low.n} minimum`),
+    high && (high.strict ? `inférieur à ${high.n}` : `${high.n} maximum`),
+  ].filter(Boolean);
+  return parts.length ? parts.join(", ") : undefined;
+}
+
+// Turns a JSON Schema into short, plain-language descriptors shown next to a
+// field: what to type and within which limits. Pure — no React — so both the
+// body form (SchemaField) and the query/path params (ParamGroup) can reuse it.
 //
-// `enum` and `required` are intentionally omitted: the enum values are already
-// materialised by the <Select>, and required is already shown by the label's
-// asterisk.
+// Left out: `enum` and `boolean`/`array`/`object` (the control shows them), a
+// plain string's type, `required` (the label's asterisk) and `nullable`.
 export function describeConstraints(
   schema: JsonSchema | undefined,
 ): ConstraintDescriptor[] {
   if (!schema) return [];
   const parts: ConstraintDescriptor[] = [];
-  const push = (label: string, tone: ConstraintTone) => parts.push({ label, tone });
+  const push = (label: string | undefined, tone: ConstraintTone, detail?: string) => {
+    if (label) parts.push({ label, tone, detail });
+  };
 
   const type = normalizeType(schema.type);
-  if (type) push(type, "type");
-  if (schema.format) push(`format: ${schema.format}`, "format");
-  if (schema.nullable) push("nullable", "constraint");
+  if (type === "integer") push("nombre entier", "type");
+  if (type === "number") push("nombre", "type");
 
-  // string
-  if (schema.minLength != null) push(`minLength ${schema.minLength}`, "constraint");
-  if (schema.maxLength != null) push(`maxLength ${schema.maxLength}`, "constraint");
-  if (schema.pattern) push(`pattern: ${schema.pattern}`, "pattern");
+  const format = schema.format;
+  if (format && !NUMERIC_FORMATS.has(format))
+    push(FORMAT_LABELS[format] ?? `format ${format}`, "format");
 
-  // number / integer
-  if (schema.exclusiveMinimum != null) push(`> ${schema.exclusiveMinimum}`, "constraint");
-  else if (schema.minimum != null) push(`min ${schema.minimum}`, "constraint");
-  if (schema.exclusiveMaximum != null) push(`< ${schema.exclusiveMaximum}`, "constraint");
-  else if (schema.maximum != null) push(`max ${schema.maximum}`, "constraint");
-  if (schema.multipleOf != null) push(`multipleOf ${schema.multipleOf}`, "constraint");
+  if (!format || !FIXED_LENGTH_FORMATS.has(format))
+    push(range(schema.minLength, schema.maxLength, "caractère"), "constraint");
+  if (schema.pattern) push("format imposé", "pattern", schema.pattern);
 
-  // array
-  if (schema.minItems != null) push(`minItems ${schema.minItems}`, "constraint");
-  if (schema.maxItems != null) push(`maxItems ${schema.maxItems}`, "constraint");
+  push(bound(schema), "constraint");
+  if (schema.multipleOf != null) push(`multiple de ${schema.multipleOf}`, "constraint");
+
+  push(range(schema.minItems, schema.maxItems, "élément"), "constraint");
 
   return parts;
 }

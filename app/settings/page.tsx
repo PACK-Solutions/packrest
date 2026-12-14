@@ -39,7 +39,9 @@ import {
   credentialsFor,
   customEnvById,
   emptyCredentials,
+  envLabel,
   newId,
+  withCredentials,
   SETTINGS_CHANGED_EVENT,
   type Settings,
   type Credentials,
@@ -50,7 +52,6 @@ import {
   ENV_PRESETS,
   isPreset,
   defaultContextPathFor,
-  type EnvId,
 } from "@/lib/env";
 import { listApiSummaries } from "@/lib/specs";
 import {
@@ -92,13 +93,6 @@ interface Release {
 // How many of the latest releases to preview before the user opts into the
 // full list.
 const RELEASES_PREVIEW = 3;
-
-// Human label for an environment: the preset's own label, or the custom env's
-// name.
-function envLabel(env: EnvId, customEnvs: CustomEnv[]): string {
-  if (isPreset(env)) return ENV_PRESETS[env].label;
-  return customEnvs.find((e) => e.id === env)?.name ?? "Personnalisé";
-}
 
 function formatReleaseDate(iso?: string): string {
   if (!iso) return "";
@@ -364,23 +358,9 @@ export default function SettingsPage() {
   // keeps its pair inline.
   const currentCreds = credentialsFor(settings);
   const updateCred = (field: keyof Credentials, value: string) => {
-    setSettings((prev) => {
-      if (isPreset(prev.environment)) {
-        return {
-          ...prev,
-          credentials: {
-            ...prev.credentials,
-            [prev.environment]: { ...credentialsFor(prev), [field]: value },
-          },
-        };
-      }
-      return {
-        ...prev,
-        customEnvs: prev.customEnvs.map((e) =>
-          e.id === prev.environment ? { ...e, [field]: value } : e,
-        ),
-      };
-    });
+    setSettings((prev) =>
+      withCredentials(prev, { ...credentialsFor(prev), [field]: value }),
+    );
   };
 
   // Custom-env management (Settings-only): the active custom env (if any) plus

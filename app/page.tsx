@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, FolderSync, KeyRound } from "lucide-react";
-import { Card, CardBody } from "@/components/Card";
+import { ArrowRight, KeyRound } from "lucide-react";
+import SetupChecklist from "@/components/SetupChecklist";
+import { useCredentialsConfigured } from "@/hooks/use-credentials-configured";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listApiSummaries, SPECS_CHANGED_EVENT } from "@/lib/specs";
 import type { ApiSummary } from "@/lib/types";
@@ -15,6 +16,7 @@ export default function Home() {
   // First load only — stays false afterwards so SPECS_CHANGED refreshes
   // don't flash skeletons over live content.
   const [loading, setLoading] = useState(true);
+  const credentialsConfigured = useCredentialsConfigured();
 
   useEffect(() => {
     let cancelled = false;
@@ -70,37 +72,14 @@ export default function Home() {
         </div>
       )}
 
-      {!loading && apis.length === 0 && (
-        <Card>
-          <CardBody className="flex flex-col items-center gap-5 p-10 text-center sm:p-14">
-            <span className="bg-primary text-primary-foreground inline-flex h-16 w-16 items-center justify-center rounded-2xl shadow-sm">
-              <FolderSync size={28} strokeWidth={2} />
-            </span>
-            <div className="space-y-2">
-              <h2 className="text-xl font-semibold">
-                Aucune spec OpenAPI chargée
-              </h2>
-              <p className="text-muted-foreground mx-auto max-w-md text-sm">
-                Cliquez sur l&apos;icône{" "}
-                <FolderSync
-                  size={12}
-                  className="text-foreground inline align-[-1px]"
-                  aria-hidden
-                />{" "}
-                en haut à droite pour synchroniser les specs, ou ajustez le
-                chemin source dans{" "}
-                <Link
-                  href="/settings"
-                  className="text-primary underline underline-offset-2"
-                >
-                  Paramètres
-                </Link>
-                .
-              </p>
-            </div>
-          </CardBody>
-        </Card>
-      )}
+      {!loading &&
+        credentialsConfigured !== null &&
+        (apis.length === 0 || !credentialsConfigured) && (
+          <SetupChecklist
+            hasApis={apis.length > 0}
+            credentialsConfigured={credentialsConfigured}
+          />
+        )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {apis.map((api) => {

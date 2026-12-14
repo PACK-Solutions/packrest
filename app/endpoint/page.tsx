@@ -117,7 +117,7 @@ function Endpoint() {
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
-            <BreadcrumbPage>{entry.operationId}</BreadcrumbPage>
+            <BreadcrumbPage>{entry.summary?.trim() || entry.operationId}</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>

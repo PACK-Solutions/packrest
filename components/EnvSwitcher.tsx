@@ -16,12 +16,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   PRESET_IDS,
-  ENV_PRESETS,
   isPreset,
   type EnvId,
   type EnvPresetName,
 } from "@/lib/env";
 import {
+  envLabel,
   loadSettings,
   saveSettings,
   SETTINGS_CHANGED_EVENT,
@@ -44,11 +44,6 @@ const PRESET_TONE: Record<EnvPresetName, BadgeTone> = {
   dev: "info",
   rec: "warn",
 };
-
-function fullLabel(env: EnvId, customEnvs: CustomEnv[]): string {
-  if (isPreset(env)) return ENV_PRESETS[env].label;
-  return customEnvs.find((e) => e.id === env)?.name ?? "Personnalisé";
-}
 
 function shortLabel(env: EnvId, customEnvs: CustomEnv[]): string {
   if (isPreset(env)) return PRESET_SHORT[env];
@@ -90,7 +85,7 @@ export function EnvSwitcher() {
     if (s.environment === env) return;
     saveSettings({ ...s, environment: env });
     clearToken();
-    toast.success(`Environnement : ${fullLabel(env, s.customEnvs)}`);
+    toast.success(`Environnement : ${envLabel(env, s.customEnvs)}`);
   };
 
   return (
@@ -112,7 +107,7 @@ export function EnvSwitcher() {
                 }
               : undefined
           }
-          aria-label={`Environnement actif : ${fullLabel(environment, customEnvs)}. Cliquer pour changer.`}
+          aria-label={`Environnement actif : ${envLabel(environment, customEnvs)}. Cliquer pour changer.`}
         >
           <button
             type="button"
@@ -143,7 +138,7 @@ export function EnvSwitcher() {
                     style={{ backgroundColor: envColor(env, customEnvs) }}
                   />
                 )}
-                {fullLabel(env, customEnvs)}
+                {envLabel(env, customEnvs)}
               </span>
             </DropdownMenuRadioItem>
           ))}

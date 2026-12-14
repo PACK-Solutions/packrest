@@ -212,7 +212,7 @@ export default function HelpPage() {
               Générateur d&apos;UUID
             </p>
             <p className="text-muted-foreground">
-              L&apos;icône <em>dé</em>, en haut à droite du bandeau, ouvre un
+              Le bouton <em>UUID</em>, en haut à droite du bandeau, ouvre un
               petit panneau qui affiche un <strong>UUID</strong> (un identifiant
               unique) prêt à l&apos;emploi. Cliquez sur{" "}
               <strong>« Copier »</strong> pour le récupérer, ou sur{" "}
@@ -231,7 +231,7 @@ export default function HelpPage() {
               <strong>POST</strong> qui réussit), PACKRest mémorise
               automatiquement son <strong>id</strong>, et celui des éléments
               d&apos;une <strong>liste</strong> (une requête <strong>GET</strong>{" "}
-              sur une collection). L&apos;icône <em>clé</em> du bandeau — avec
+              sur une collection). Le bouton <em>IDs</em> du bandeau — avec
               une pastille indiquant le nombre d&apos;ids créés retenus — ouvre
               la liste des <strong>5 dernières ressources créées par API</strong>
               ; celles créées par le parcours portent la pastille{" "}
@@ -260,7 +260,7 @@ export default function HelpPage() {
               Générateur de champs
             </p>
             <p className="text-muted-foreground">
-              L&apos;icône <em>étincelles</em> génère des{" "}
+              Le bouton <em>Valeurs test</em> du bandeau génère des{" "}
               <strong>valeurs d&apos;exemple valides</strong> pour les champs
               courants : IBAN, BIC, numéro de sécurité sociale, SIREN et SIRET.
               Les valeurs sont fictives mais respectent la clé de contrôle, donc
@@ -357,8 +357,8 @@ export default function HelpPage() {
           <div>
             <p className="font-semibold">Aucune API n&apos;apparaît</p>
             <p className="text-muted-foreground">
-              Les contrats ne sont pas encore synchronisés. Utilisez le bouton de
-              synchronisation en haut, ou configurez une source dans{" "}
+              Les contrats ne sont pas encore synchronisés. Suivez les étapes
+              « Pour commencer » de l&apos;accueil, ou configurez une source dans{" "}
               <Link href="/settings" className="underline">
                 Paramètres
               </Link>

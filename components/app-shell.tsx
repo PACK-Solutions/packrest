@@ -194,9 +194,9 @@ function NavBody({
           )}
           {apis.length === 0 ? (
             <p className="text-muted-foreground px-2 py-1 text-xs">
-              Aucune spec trouvée. Utilisez le bouton de synchronisation ou{" "}
-              <Link href="/settings" className="underline">
-                Paramètres
+              Aucune spec trouvée. Suivez les étapes de l&apos;
+              <Link href="/" className="underline">
+                accueil
               </Link>
               .
             </p>

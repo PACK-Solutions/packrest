@@ -5,6 +5,11 @@ import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 // Simple two-state cycle: click to flip between light and dark. We resolve
 // `system` against the OS preference at click time so the first click always
@@ -23,20 +28,26 @@ export default function ThemeToggle({
 
   const isDark = mounted && resolvedTheme === "dark";
   const handleClick = () => setTheme(isDark ? "light" : "dark");
+  const label = isDark ? "Passer en thème clair" : "Passer en thème sombre";
 
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label={isDark ? "Passer en thème clair" : "Passer en thème sombre"}
-      onClick={handleClick}
-      suppressHydrationWarning
-    >
-      {isDark ? (
-        <Sun className="size-4" />
-      ) : (
-        <Moon className="size-4" />
-      )}
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={label}
+          onClick={handleClick}
+          suppressHydrationWarning
+        >
+          {isDark ? (
+            <Sun className="size-4" />
+          ) : (
+            <Moon className="size-4" />
+          )}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
   );
 }

@@ -91,7 +91,7 @@ const TONE_VARIANT: Record<
 };
 
 // Renders the type + constraints of a schema as compact, pastel-coloured
-// monospace badges next to a field's label. Returns null when the schema
+// plain-language badges next to a field's label. Returns null when the schema
 // carries nothing worth showing, so it can be passed liberally without
 // producing empty rows.
 export function ConstraintBadges({ schema }: { schema?: JsonSchema }) {
@@ -100,8 +100,8 @@ export function ConstraintBadges({ schema }: { schema?: JsonSchema }) {
   return (
     <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-1">
       {parts.map((p) =>
-        p.tone === "pattern" ? (
-          <PatternBadge key={p.label} label={p.label} />
+        p.detail ? (
+          <PatternBadge key={p.label} label={p.label} detail={p.detail} />
         ) : (
           <Badge
             key={p.label}
@@ -116,9 +116,9 @@ export function ConstraintBadges({ schema }: { schema?: JsonSchema }) {
   );
 }
 
-const CONSTRAINT_BADGE_CLASS = "px-1.5 py-0 font-mono text-[10px] font-normal";
+const CONSTRAINT_BADGE_CLASS = "px-1.5 py-0 text-[10px] font-normal";
 
-function PatternBadge({ label }: { label: string }) {
+function PatternBadge({ label, detail }: { label: string; detail: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -129,8 +129,8 @@ function PatternBadge({ label }: { label: string }) {
           <span className="truncate">{label}</span>
         </Badge>
       </TooltipTrigger>
-      <TooltipContent side="bottom" className="max-w-md font-mono break-all">
-        {label}
+      <TooltipContent side="bottom" className="max-w-md break-all">
+        Expression attendue : <span className="font-mono">{detail}</span>
       </TooltipContent>
     </Tooltip>
   );

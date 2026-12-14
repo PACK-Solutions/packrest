@@ -30,7 +30,7 @@ import {
   type CollectedId,
 } from "@/lib/id-collector";
 import { listApiSummaries, SPECS_CHANGED_EVENT } from "@/lib/specs";
-import { apiTheme } from "@/lib/design";
+import { apiTheme, TOPBAR_TOOL_BUTTON, TOPBAR_TOOL_LABEL } from "@/lib/design";
 import { cn } from "@/lib/utils";
 
 // Always-accessible collector of freshly-created resource ids (topbar button →
@@ -87,9 +87,10 @@ export function IdCollector() {
               variant="ghost"
               size="icon"
               aria-label="Collecteur d'IDs"
-              className="relative"
+              className={`relative ${TOPBAR_TOOL_BUTTON}`}
             >
               <KeyRound className="size-4" />
+              <span className={TOPBAR_TOOL_LABEL}>IDs</span>
               {total > 0 && (
                 <span
                   className="bg-primary text-primary-foreground absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold"

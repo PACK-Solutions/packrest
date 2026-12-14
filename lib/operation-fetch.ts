@@ -21,6 +21,7 @@ import {
   loadSettings,
   customEnvById,
   credentialsFor,
+  hasCredentials,
   isCustomEnvActive,
 } from "@/lib/storage";
 import { fetchToken, currentToken } from "@/lib/token";
@@ -85,7 +86,7 @@ async function resolveAndAuth(
   let accessToken = currentToken()?.accessToken ?? null;
   const creds = credentialsFor(s);
   const oauth = extractOAuth2(doc);
-  if (creds.clientId && creds.clientSecret) {
+  if (hasCredentials(creds)) {
     const resolvedTokenUrl = resolveTokenUrl(
       s.environment,
       customEnvById(s, s.environment)?.tokenUrl ?? "",

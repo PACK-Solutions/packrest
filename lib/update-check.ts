@@ -5,7 +5,7 @@
 // Settings "Mises à jour" card.
 
 import { getLatestRelease, compareVersions, type LatestRelease } from "./github";
-import { listReleases } from "./gitlab";
+import { latestSyncableRelease } from "./gitlab";
 import { getAppVersion } from "./app-version";
 import { getSpecsTag, getGitlabConfigPublic } from "./config";
 
@@ -31,10 +31,6 @@ export interface UpdateCheckOutcome {
   specsError: string | null;
 }
 
-// The newest GitLab release may not carry a bundle.zip (e.g. a docs-only
-// release); look a few releases back for the newest one that does.
-const SPECS_RELEASES_LOOKBACK = 5;
-
 /** Latest GitHub release when it is newer than the running app, else null. */
 export async function checkAppUpdate(): Promise<AppUpdate | null> {
   const [latest, currentVersion] = await Promise.all([
@@ -57,11 +53,9 @@ export async function checkSpecsUpdate(): Promise<SpecsUpdate | null> {
     getGitlabConfigPublic(),
   ]);
   if (!specsTag || !gitlab.hasToken) return null;
-  const { releases } = await listReleases(SPECS_RELEASES_LOOKBACK);
-  // Releases come newest-first, so the first bundle-bearing one is the newest
-  // syncable release. Tags aren't guaranteed semver — plain inequality is the
-  // comparison; "different from what's loaded" is what matters.
-  const latest = releases.find((r) => r.hasBundle);
+  // Tags aren't guaranteed semver — plain inequality is the comparison;
+  // "different from what's loaded" is what matters.
+  const latest = await latestSyncableRelease();
   if (!latest || latest.tag === specsTag.tag) return null;
   return {
     currentTag: specsTag.tag,

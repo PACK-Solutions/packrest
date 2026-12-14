@@ -240,6 +240,16 @@ export async function listReleases(limit?: number): Promise<ReleaseListResult> {
   };
 }
 
+// The newest GitLab release may not carry a bundle.zip (e.g. a docs-only
+// release); look a few releases back for the newest one that does.
+const SYNCABLE_RELEASES_LOOKBACK = 5;
+
+/** Newest release carrying a bundle.zip (releases come newest-first), or null. */
+export async function latestSyncableRelease(): Promise<ReleaseSummary | null> {
+  const { releases } = await listReleases(SYNCABLE_RELEASES_LOOKBACK);
+  return releases.find((r) => r.hasBundle) ?? null;
+}
+
 export async function syncFromGitlab(tag: string): Promise<GitlabSyncResult> {
   const g = await resolveGitlab();
   const relRes = await gitlabFetch(

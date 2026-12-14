@@ -96,6 +96,10 @@ export function srStatusTone(status: string | null | undefined): StatusTone {
 
 // Dark "terminal" surface shared by the JSON viewers, raw response bodies and
 // the token dump. Deliberately dark in BOTH themes so payloads read as code.
+// Topbar tool buttons: icon only below lg, icon + short label from lg.
+export const TOPBAR_TOOL_BUTTON = "lg:w-auto lg:px-2.5";
+export const TOPBAR_TOOL_LABEL = "hidden lg:inline";
+
 export const CODE_SURFACE =
   "rounded-md border border-slate-800 bg-slate-900 text-slate-100 dark:border-slate-800 dark:bg-slate-950";
 

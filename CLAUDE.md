@@ -87,8 +87,11 @@ http/dialog) are unavailable there — see the fallback note below.
     `ParcoursDecisions` (Phase D: quick APPROVED/REJECTED over the SRs of the
     current run — replaces the old lister → consulter → décider steps).
   - Dialogs/theme: `ConfirmDialog` + `PromptDialog` (replace native
-    confirm/prompt, unavailable in the webview), `theme-provider` +
-    `ThemeToggle` (dark/light via `next-themes`).
+    confirm/prompt, unavailable in the webview), `CredentialsDialog` (the
+    active env's client id/secret, edited in place from a token error or the
+    home page), `theme-provider` + `ThemeToggle` (dark/light via `next-themes`).
+  - `SetupChecklist` — the home page's first-run steps (GitLab token, sync of
+    the latest release, credentials), shown until specs and credentials exist.
   - `components/ui/` holds the shadcn/radix primitives.
 - `lib/`
   - `platform.ts` — `isTauri()` runtime detection.

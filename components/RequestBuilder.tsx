@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Download, KeyRound, Loader2, Play, Save, Terminal } from "lucide-react";
+import {
+  ArrowDown,
+  Download,
+  KeyRound,
+  Loader2,
+  MoreHorizontal,
+  Play,
+  Save,
+  Terminal,
+} from "lucide-react";
 
 import { Card, CardHeader, CardBody } from "@/components/Card";
 import Tabs from "@/components/Tabs";
@@ -13,14 +22,22 @@ import JsonEditor from "@/components/JsonEditor";
 import MultipartBodySection from "@/components/MultipartBodySection";
 import ResponsePanel from "@/components/ResponsePanel";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import CredentialsDialog from "@/components/CredentialsDialog";
 import ScopeSelector from "@/components/ScopeSelector";
 import TokenStatus from "@/components/TokenStatus";
 import TokenInspector from "@/components/TokenInspector";
 import HeaderEditor from "@/components/HeaderEditor";
 import Markdown from "@/components/Markdown";
+import StatusBadge from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -53,6 +70,7 @@ import {
   mergeAllOf,
 } from "@/lib/schema-normalize";
 import { useToken } from "@/hooks/use-token";
+import { useCredentialsConfigured } from "@/hooks/use-credentials-configured";
 import { useRequestExecution } from "@/hooks/use-request-execution";
 import { useHalNavigation } from "@/hooks/use-hal-navigation";
 import { useLinkFollow } from "@/hooks/use-link-follow";
@@ -429,6 +447,11 @@ export default function RequestBuilder(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedSignature]);
 
+  const responseRef = useRef<HTMLDivElement>(null);
+  const [credentialsOpen, setCredentialsOpen] = useState(false);
+  const openCredentials = () => setCredentialsOpen(true);
+  const credentialsMissing = useCredentialsConfigured() === false;
+
   // Report the operation's response to a Parcours host once per execution.
   // `response` is a fresh object each run, so ref-guarding fires onResult
   // exactly once per new result (not on unrelated re-renders).
@@ -506,6 +529,11 @@ export default function RequestBuilder(props: Props) {
     baseUrl,
     buildLiveHeaders,
   });
+  // Shown as buttons when the bar has room, else in its « … » menu.
+  const extraActions = [
+    { label: "Exporter (Bruno)", Icon: Download, onRun: exportBruno },
+    { label: "Copier en curl", Icon: Terminal, onRun: copyCurl },
+  ];
 
   // The "Corps" tab renders a JSON body form, a multipart upload form, or
   // nothing (GET / no request body).
@@ -526,6 +554,11 @@ export default function RequestBuilder(props: Props) {
   return (
     <div className="space-y-4">
       <ConfirmDialog {...linkDialog} />
+      <CredentialsDialog
+        open={credentialsOpen}
+        onOpenChange={setCredentialsOpen}
+        onSaved={() => void getToken()}
+      />
       <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <MethodBadge method={method} size="md" />
@@ -606,7 +639,14 @@ export default function RequestBuilder(props: Props) {
               </span>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
-                <span>Authentification impossible : {tokenError}</span>
+                <span>
+                  Authentification impossible :{" "}
+                  <TokenErrorText
+                    error={tokenError}
+                    credentialsMissing={credentialsMissing}
+                    onFix={openCredentials}
+                  />
+                </span>
                 <button
                   type="button"
                   onClick={() => void getToken()}
@@ -614,9 +654,11 @@ export default function RequestBuilder(props: Props) {
                 >
                   Réessayer
                 </button>
-                <a href="/settings" className="underline">
-                  Paramètres
-                </a>
+                {!credentialsMissing && (
+                  <a href="/settings" className="underline">
+                    Paramètres
+                  </a>
+                )}
               </div>
             )}
           </div>
@@ -654,7 +696,13 @@ export default function RequestBuilder(props: Props) {
                 {fetchingToken ? "Demande en cours…" : "Obtenir un token"}
               </Button>
               {tokenError && (
-                <span className="text-destructive text-xs">{tokenError}</span>
+                <span className="text-destructive text-xs">
+                  <TokenErrorText
+                    error={tokenError}
+                    credentialsMissing={credentialsMissing}
+                    onFix={openCredentials}
+                  />
+                </span>
               )}
               <span className="text-muted-foreground ml-auto text-xs">
                 clientId/secret se configurent dans{" "}
@@ -748,7 +796,10 @@ export default function RequestBuilder(props: Props) {
         </CardBody>
       </Card>
 
-      <div className="flex flex-wrap gap-2">
+      {/* Pinned to the viewport bottom while the form scrolls, so « Exécuter »
+          stays reachable on long bodies; stacked layouts also get a jump to
+          the response, which then sits below the form. */}
+      <div className="bg-background border-border sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t py-3">
         <Button
           variant="success"
           onClick={run}
@@ -769,13 +820,57 @@ export default function RequestBuilder(props: Props) {
         </Button>
         {!simplified && (
           <>
-            <Button variant="outline" onClick={exportBruno}>
-          <Download className="size-3.5" /> Exporter (Bruno)
-        </Button>
-        <Button variant="outline" onClick={copyCurl}>
-          <Terminal className="size-3.5" /> Copier en curl
-            </Button>
+            {extraActions.map(({ label, Icon, onRun }) => (
+              <Button
+                key={label}
+                variant="outline"
+                onClick={onRun}
+                className="hidden @min-[36rem]:inline-flex"
+              >
+                <Icon className="size-3.5" /> {label}
+              </Button>
+            ))}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Autres actions"
+                  className="@min-[36rem]:hidden"
+                >
+                  <MoreHorizontal className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {extraActions.map(({ label, Icon, onRun }) => (
+                  <DropdownMenuItem key={label} onSelect={onRun}>
+                    <Icon className="size-3.5" /> {label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
+        )}
+        {!running && (currentResponse || error) && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto @min-[61rem]:hidden"
+            onClick={() =>
+              responseRef.current?.scrollIntoView({
+                behavior: "smooth",
+                block: "start",
+              })
+            }
+          >
+            {error ? (
+              <StatusBadge tone="danger" label="Erreur" />
+            ) : (
+              <StatusBadge code={currentResponse?.status} />
+            )}
+            voir la réponse
+            <ArrowDown className="size-3.5" />
+          </Button>
         )}
       </div>
 
@@ -800,10 +895,11 @@ export default function RequestBuilder(props: Props) {
             each tab scrolls internally, so the panel's bottom edge stays aligned
             with the left column instead of ending wherever content runs out. */}
         <div
+          ref={responseRef}
           className={
             compactResponse
-              ? "min-w-0 @min-[61rem]:relative @min-[61rem]:self-stretch"
-              : "min-w-0 @min-[61rem]:sticky @min-[61rem]:top-[4.5rem] @min-[61rem]:self-start"
+              ? "min-w-0 scroll-mt-20 @min-[61rem]:relative @min-[61rem]:self-stretch"
+              : "min-w-0 scroll-mt-20 @min-[61rem]:sticky @min-[61rem]:top-[4.5rem] @min-[61rem]:self-start"
           }
         >
           <div
@@ -845,6 +941,26 @@ export default function RequestBuilder(props: Props) {
         </div>
       </div>
     </div>
+  );
+}
+
+function TokenErrorText({
+  error,
+  credentialsMissing,
+  onFix,
+}: {
+  error: string | null;
+  credentialsMissing: boolean;
+  onFix: () => void;
+}) {
+  if (!credentialsMissing) return <>{error}</>;
+  return (
+    <>
+      Client ID et Client Secret manquants pour cet environnement.{" "}
+      <button type="button" onClick={onFix} className="font-medium underline">
+        Les renseigner
+      </button>
+    </>
   );
 }
 

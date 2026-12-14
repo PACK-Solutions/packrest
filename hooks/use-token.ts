@@ -13,6 +13,7 @@ import {
   loadSettings,
   credentialsFor,
   customEnvById,
+  hasCredentials,
   type SavedHeader,
   type TokenState,
 } from "@/lib/storage";
@@ -52,7 +53,7 @@ export function useToken(params: {
     try {
       const s = loadSettings();
       const creds = credentialsFor(s);
-      if (!creds.clientId || !creds.clientSecret) {
+      if (!hasCredentials(creds)) {
         throw new Error(
           "Configurez clientId et clientSecret dans Paramètres avant de demander un token.",
         );
@@ -76,8 +77,6 @@ export function useToken(params: {
     } catch (e) {
       const msg = (e as Error).message;
       setTokenError(msg);
-      if (!opts?.silent)
-        toast.error("Impossible d'obtenir un token", { description: msg });
     } finally {
       setFetchingToken(false);
     }
