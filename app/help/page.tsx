@@ -13,6 +13,7 @@ import {
   Route,
   Sparkles,
   Download,
+  BookOpen,
 } from "lucide-react";
 
 import { Card, CardHeader, CardBody } from "@/components/Card";
@@ -100,6 +101,51 @@ export default function HelpPage() {
               panneau de droite.
             </Step>
           </ol>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <BookOpen className="text-muted-foreground size-3.5" />
+          <span className="font-semibold">Documentation &amp; liens</span>
+        </CardHeader>
+        <CardBody className="space-y-3 p-4 text-sm">
+          <div>
+            <p className="font-semibold">Documentation Scalar</p>
+            <p className="text-muted-foreground">
+              Sur la page d&apos;une API, le bouton{" "}
+              <strong>« Documentation Scalar »</strong> affiche le contrat
+              complet en lecture seule : endpoints, schémas, exemples et
+              descriptions, avec une recherche. Elle complète la liste des
+              endpoints sans la remplacer : pour envoyer une requête, cliquez
+              sur <strong>« Tester les endpoints »</strong>.
+            </p>
+          </div>
+          <div>
+            <p className="font-semibold">Suivre les liens d&apos;une réponse</p>
+            <p className="text-muted-foreground">
+              Quand une réponse contient des liens (<code>_links</code>),
+              l&apos;onglet <strong>Liens</strong> du panneau de réponse les
+              liste. Le bouton dépend de l&apos;opération visée par le lien :
+            </p>
+            <ul className="text-muted-foreground mt-1 list-disc space-y-1 pl-5">
+              <li>
+                <strong>« Suivre »</strong> : lecture (GET) de la ressource, sans
+                confirmation.
+              </li>
+              <li>
+                <strong>« Exécuter POST »</strong> (ou PUT, PATCH, DELETE) : une
+                action comme <code>submit</code>, envoyée sans corps après
+                confirmation.
+              </li>
+              <li>
+                <strong>« Ouvrir le formulaire »</strong> : l&apos;action attend
+                un corps, ou votre token n&apos;a pas le scope requis. Son
+                formulaire s&apos;ouvre avec les paramètres du lien et les scopes
+                cochés : complétez, obtenez un token, puis exécutez.
+              </li>
+            </ul>
+          </div>
         </CardBody>
       </Card>
 
