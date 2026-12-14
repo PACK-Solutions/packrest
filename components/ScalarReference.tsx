@@ -13,7 +13,7 @@ interface Props {
   dark: boolean;
 }
 
-// Read-only on purpose: requests stay on PackRest's tester, which applies the
+// Read-only on purpose: requests stay on PACKRest's tester, which applies the
 // URL policy, the env base URLs and the token flow (Scalar's client would not).
 // Everything that would reach a network (fonts, telemetry, MCP, AI agent) is
 // off: the webview CSP allows only 'self'.

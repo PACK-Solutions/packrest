@@ -36,6 +36,13 @@ http/dialog) are unavailable there — see the fallback note below.
 - `app/` — App Router, **all client components** (static export).
   - `page.tsx` — API grid (`?` none) → links to `/api-view?id=<api>`.
   - `api-view/page.tsx` — endpoints by tag; reads `?id=<api>`.
+  - `api-docs/page.tsx` — read-only Scalar reference of the raw synced YAML
+    (`ScalarReference`, loaded with `next/dynamic` so Scalar's JS + CSS load
+    only once this page is opened; the CSS then stays loaded, but every rule is
+    scoped to `.scalar-app`, so the `light-mode`/`dark-mode` class Scalar leaves
+    on `<body>` has no effect on the app); reads `?id=<api>`. A complement to `api-view`, not a
+    replacement: Scalar's request client, fonts, telemetry, MCP and agent are
+    off (the webview CSP is `'self'`, and requests must go through `url-policy`).
   - `endpoint/page.tsx` — hosts `RequestBuilder`; reads `?api=<api>&op=<operationId>`.
   - `parcours/page.tsx` — guided « Parcours de souscription » wizard: chains ops
     across APIs, embeds `RequestBuilder` per step in simplified mode, captures
@@ -53,8 +60,10 @@ http/dialog) are unavailable there — see the fallback note below.
   - Request/response: `MultipartBodySection` (multipart/form-data + file
     upload), `FileResponse` (binary/file response viewer + download),
     `JsonView` (collapsible JSON tree), `HalLinks` (follow HAL `_links` across
-    APIs), `StatusBadge` (HTTP-status tone badge), `Markdown` (collapsible
-    markdown render), `ResponseExportButton` (export a structured response as a
+    APIs; a link to a non-GET operation shows its method and runs through
+    `hooks/use-link-follow.ts`, see `lib/hal-target.ts`), `StatusBadge`
+    (HTTP-status tone badge), `Markdown` (collapsible markdown render),
+    `ResponseExportButton` (export a structured response as a
     real `.xlsx` workbook).
   - Token: `TokenInspector` (decode/inspect the JWT).
   - Helpers: `IdCollector` (reuse ids of created resources), `UuidGenerator`
@@ -166,6 +175,12 @@ http/dialog) are unavailable there — see the fallback note below.
   - `deref.ts`, `spec-diff.ts` (single runtime diff, no build-time consumer),
     `example-extractor.ts`, `env.ts`, `types.ts`, `hal.ts`, `jwt.ts`,
     `design.ts`, `utils.ts`.
+  - `hal-target.ts` — HAL carries no method, so `planLinkFollow` matches a
+    link's URL against every synced path template (by suffix: the gateway
+    context path is env-specific) and decides: GET when the path has a GET (or
+    no contract knows it), else execute the action with its method after a
+    confirm (no required body, e.g. `submit`, and the token holds its scopes),
+    else open its form seeded with the link's path + query params and scopes.
 
 ## Before editing
 

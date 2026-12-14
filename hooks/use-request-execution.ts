@@ -109,16 +109,16 @@ export function useRequestExecution(params: {
 
   // Derived result-view: when the follow stack is non-empty the user is "off"
   // the operation, so the shown response + the "effective" request (used by
-  // curl / Bruno export / the response header) describe the followed GET.
+  // curl / Bruno export / the response header) describe the followed link.
   const isFollowing = followStack.length > 0;
   const top = isFollowing ? followStack[followStack.length - 1] : null;
   const currentResponse: ProxyResponse | null = top ? top.response : response;
   const effective = {
     url: top ? top.url : params.composedUrl,
-    method: top ? "GET" : params.method,
+    method: top ? top.method : params.method,
     body: top ? undefined : params.bodyValue,
     defaultName: top
-      ? `GET ${top.label}`
+      ? `${top.method} ${top.label}`
       : `${params.method.toUpperCase()} ${params.path}`,
   };
 

@@ -91,6 +91,14 @@ export interface ImportSeed {
   scopes?: string[];
 }
 
+export function stashImportSeed(seed: ImportSeed): void {
+  try {
+    window.sessionStorage.setItem(IMPORT_SEED_KEY, JSON.stringify(seed));
+  } catch {
+    /* private-mode etc. — the builder just opens without pre-fill */
+  }
+}
+
 // Default per-request execution block, verbatim from the reference files.
 const DEFAULT_REQUEST_SETTINGS = {
   encodeUrl: true,

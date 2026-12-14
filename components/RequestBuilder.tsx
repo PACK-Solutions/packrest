@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, KeyRound, Loader2, Play, Save, Terminal } from "lucide-react";
 
 import { Card, CardHeader, CardBody } from "@/components/Card";
@@ -12,6 +12,7 @@ import SchemaField from "@/components/SchemaField";
 import JsonEditor from "@/components/JsonEditor";
 import MultipartBodySection from "@/components/MultipartBodySection";
 import ResponsePanel from "@/components/ResponsePanel";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import ScopeSelector from "@/components/ScopeSelector";
 import TokenStatus from "@/components/TokenStatus";
 import TokenInspector from "@/components/TokenInspector";
@@ -54,6 +55,7 @@ import {
 import { useToken } from "@/hooks/use-token";
 import { useRequestExecution } from "@/hooks/use-request-execution";
 import { useHalNavigation } from "@/hooks/use-hal-navigation";
+import { useLinkFollow } from "@/hooks/use-link-follow";
 import { useRequestActions } from "@/hooks/use-request-actions";
 
 // Static per-session; read once at module scope (guarded for prerender).
@@ -306,6 +308,11 @@ export default function RequestBuilder(props: Props) {
   });
 
   // HAL `_links` navigation — drives the followStack owned above.
+  // `[]` without a token; undefined when the token server omits `scope`.
+  const grantedScopes = useMemo(
+    () => (token ? token.scope?.split(/\s+/).filter(Boolean) : []),
+    [token],
+  );
   const { followLink, navBack, navJumpTo, navToOperation } = useHalNavigation({
     buildLiveHeaders,
     customHeaders,
@@ -313,6 +320,23 @@ export default function RequestBuilder(props: Props) {
     setRunning,
     setError,
   });
+  // A link to this very operation fills this form: navigating to the same URL
+  // would neither remount it nor apply a seed. Unlike a seed, the link's
+  // values win over what is typed — the user asked for them.
+  const fillFromLink = useCallback(
+    (linkParams: Record<string, string>, linkScopes: string[]) => {
+      setParamValues((prev) => ({ ...prev, ...linkParams }));
+      const applied = linkScopes.filter((sc) => sc in scopes);
+      if (applied.length) setSelectedScopes(applied);
+    },
+    [scopes, setSelectedScopes],
+  );
+  const {
+    planFor,
+    requestFollow,
+    dialog: linkDialog,
+  } = useLinkFollow({ apiId, operationId, followLink, grantedScopes, fillFromLink });
+  const linkDialogOpen = linkDialog.open;
 
   // Seed application. A Parcours passes an in-memory `seed` prop and re-applies
   // it whenever the upstream context changes (a corrected context value must
@@ -449,6 +473,8 @@ export default function RequestBuilder(props: Props) {
     const onKey = (e: KeyboardEvent) => {
       // Radix (Select/Dialog/Sheet) claims Escape first — don't fight it.
       if (e.defaultPrevented) return;
+      // The link dialog's Enter belongs to its buttons, not to a re-run.
+      if (linkDialogOpen) return;
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
         e.preventDefault();
         void run();
@@ -458,7 +484,7 @@ export default function RequestBuilder(props: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [run, navToOperation, isFollowing]);
+  }, [run, navToOperation, isFollowing, linkDialogOpen]);
 
   // "Describe the current request" actions (Bruno export, curl copy, context-
   // path save) — mid-navigation these track the visible request (a GET on the
@@ -499,6 +525,7 @@ export default function RequestBuilder(props: Props) {
 
   return (
     <div className="space-y-4">
+      <ConfirmDialog {...linkDialog} />
       <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <MethodBadge method={method} size="md" />
@@ -805,7 +832,8 @@ export default function RequestBuilder(props: Props) {
               url: effective.url,
               summary: isFollowing ? undefined : operation.summary,
             }}
-            onFollowLink={followLink}
+            onFollowLink={requestFollow}
+            planLink={planFor}
             navStack={followStack.map((e) => ({ url: e.url, label: e.label }))}
             onNavBack={navBack}
             onNavJumpTo={navJumpTo}

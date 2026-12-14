@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo } from "react";
-import { ArrowRight, Copy, Link2 } from "lucide-react";
+import { ArrowRight, Copy, FileInput, Link2, Play } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import MethodBadge from "@/components/MethodBadge";
 import { halLinkLabel, resolveHalHref, type HalLink } from "@/lib/hal";
+import type { LinkFollowPlan } from "@/lib/hal-target";
 
 interface Props {
   links: HalLink[];
@@ -17,6 +19,7 @@ interface Props {
   // Called with `(url, label)` — label is a short human-friendly name for
   // the navigation breadcrumb (e.g. `next`, `items[0].self`).
   onFollow?: (url: string, label: string) => void;
+  planLink?: (url: string) => LinkFollowPlan;
 }
 
 // Pretty path: ["_embedded", "items", "0"] → "_embedded.items[0]"
@@ -36,6 +39,7 @@ export default function HalLinks({
   apiBaseUrl,
   currentUrl,
   onFollow,
+  planLink,
 }: Props) {
   // Group by context so embedded resources visually separate from the
   // root document's links.
@@ -73,6 +77,7 @@ export default function HalLinks({
                   apiBaseUrl={apiBaseUrl}
                   currentUrl={currentUrl}
                   onFollow={onFollow}
+                  planLink={planLink}
                 />
               </li>
             ))}
@@ -88,20 +93,26 @@ function LinkRow({
   apiBaseUrl,
   currentUrl,
   onFollow,
+  planLink,
 }: {
   link: HalLink;
   apiBaseUrl: string;
   currentUrl?: string;
   onFollow?: (url: string, label: string) => void;
+  planLink?: (url: string) => LinkFollowPlan;
 }) {
   const resolved = link.templated
     ? link.href
     : resolveHalHref(link.href, apiBaseUrl, currentUrl);
+  const plan: LinkFollowPlan =
+    !link.templated && planLink ? planLink(resolved) : { kind: "get" };
+  const follow = followButton(plan);
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
         <Link2 className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
         <code className="text-foreground text-xs font-semibold">{link.rel}</code>
+        {plan.kind !== "get" && <MethodBadge method={plan.target.method} />}
         {link.templated && (
           <Badge variant="warn" className="text-[10px]">
             templated
@@ -142,15 +153,22 @@ function LinkRow({
               size="sm"
               className="h-7 text-xs"
               onClick={() => onFollow(resolved, halLinkLabel(link))}
-              title={`Suivre ${resolved}`}
+              title={`${follow.label} ${resolved}`}
             >
-              <ArrowRight className="size-3" /> Suivre
+              <follow.Icon className="size-3" /> {follow.label}
             </Button>
           )}
         </div>
       </div>
       {link.title && (
         <p className="text-muted-foreground pl-5 text-xs">{link.title}</p>
+      )}
+      {plan.kind !== "get" && (
+        <p className="text-muted-foreground pl-5 text-xs">
+          Action {plan.target.method.toUpperCase()} :{" "}
+          <code className="font-mono">{plan.target.operationId}</code>
+          {follow.hint}
+        </p>
       )}
       <code
         className={
@@ -176,4 +194,22 @@ function LinkRow({
       )}
     </div>
   );
+}
+
+function followButton(plan: LinkFollowPlan) {
+  if (plan.kind === "execute")
+    return {
+      Icon: Play,
+      label: `Exécuter ${plan.target.method.toUpperCase()}`,
+      hint: ", envoyée sans corps après confirmation.",
+    };
+  if (plan.kind === "form")
+    return {
+      Icon: FileInput,
+      label: "Ouvrir le formulaire",
+      hint: plan.missingScopes.length
+        ? `, scope ${plan.missingScopes.join(", ")} absent du jeton : s'ouvre dans son formulaire.`
+        : ", qui attend un corps : s'ouvre dans son formulaire.",
+    };
+  return { Icon: ArrowRight, label: "Suivre", hint: "" };
 }

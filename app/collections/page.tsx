@@ -23,11 +23,11 @@ import {
   candidateApiId,
   brunoUrlToPath,
   bruPathToOpenApi,
-  IMPORT_SEED_KEY,
+  stashImportSeed,
   type BrunoRequest,
   type ImportSeed,
 } from "@/lib/bruno";
-import { listApis, loadSpec, listEndpoints } from "@/lib/specs";
+import { listAllEndpoints } from "@/lib/specs";
 
 interface EndpointIndexEntry {
   apiId: string;
@@ -130,20 +130,14 @@ export default function CollectionsPage() {
     let cancelled = false;
     (async () => {
       try {
-        const ids = await listApis();
-        const idx: EndpointIndexEntry[] = [];
-        for (const apiId of ids) {
-          const doc = await loadSpec(apiId);
-          if (!doc) continue;
-          for (const e of listEndpoints(doc, apiId)) {
-            idx.push({
-              apiId,
-              method: e.method.toUpperCase(),
-              path: e.path,
-              operationId: e.operationId,
-            });
-          }
-        }
+        const idx: EndpointIndexEntry[] = (await listAllEndpoints()).map(
+          (e) => ({
+            apiId: e.apiId,
+            method: e.method.toUpperCase(),
+            path: e.path,
+            operationId: e.operationId,
+          }),
+        );
         if (!cancelled) setIndex(idx);
       } catch {
         /* matching just stays disabled if the index can't load */
@@ -309,11 +303,7 @@ export default function CollectionsPage() {
           : undefined,
       scopes: scopes.length ? scopes : undefined,
     };
-    try {
-      window.sessionStorage.setItem(IMPORT_SEED_KEY, JSON.stringify(seed));
-    } catch {
-      /* private-mode etc. — the builder just opens without pre-fill */
-    }
+    stashImportSeed(seed);
     router.push(
       `/endpoint?api=${encodeURIComponent(r.match.apiId)}&op=${encodeURIComponent(r.match.operationId)}`,
     );

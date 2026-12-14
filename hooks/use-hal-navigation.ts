@@ -14,6 +14,7 @@ import { isCustomEnvActive, type SavedHeader } from "@/lib/storage";
 export interface FollowEntry {
   url: string;
   label: string;
+  method: string;
   response: ProxyResponse;
 }
 
@@ -32,24 +33,25 @@ export function useHalNavigation(params: {
   const latestRef = useRef({ buildLiveHeaders, customHeaders });
   latestRef.current = { buildLiveHeaders, customHeaders };
 
-  // Follow a HAL link in-app: fire a GET via the proxy with the current
-  // Authorization header. On success, push the result onto followStack
-  // (which becomes the displayed response). On error, leave the stack
-  // untouched so the user stays on the previous valid view.
+  // Follow a HAL link in-app via the proxy with the current Authorization
+  // header — GET unless the contract names another method for that href. On
+  // success, push the result onto followStack (which becomes the displayed
+  // response). On error, leave the stack untouched so the user stays on the
+  // previous valid view.
   const followLink = useCallback(
-    async (url: string, label: string) => {
+    async (url: string, label: string, method = "GET") => {
       setRunning(true);
       setError(null);
       try {
         const { buildLiveHeaders, customHeaders } = latestRef.current;
         const res = await executeRequest({
-          method: "GET",
+          method,
           url,
           headers: buildLiveHeaders(customHeaders),
           body: undefined,
           custom: isCustomEnvActive(),
         });
-        setFollowStack((s) => [...s, { url, label, response: res }]);
+        setFollowStack((s) => [...s, { url, label, method, response: res }]);
       } catch (e) {
         setError((e as Error).message);
       } finally {

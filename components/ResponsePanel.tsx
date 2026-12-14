@@ -27,6 +27,7 @@ import {
   pathToHalLabel,
 } from "@/lib/hal";
 import type { ProxyResponse } from "@/lib/http";
+import type { LinkFollowPlan } from "@/lib/hal-target";
 
 // A single segment of HAL navigation — owned by RequestBuilder. The
 // response itself is kept on the parent side (so back/jump don't re-fetch);
@@ -46,6 +47,9 @@ interface Props {
   // `label` is a short, human-friendly name (HAL rel) used for the
   // navigation breadcrumb.
   onFollowLink?: (url: string, label: string) => void;
+  // How `onFollowLink` will treat a link, so the Liens tab can label a
+  // non-GET action before it is clicked.
+  planLink?: (url: string) => LinkFollowPlan;
   // HAL navigation state lifted from the parent. When `navStack` is
   // non-empty, the breadcrumb is rendered inside the response card just
   // above the tabs (so it stays next to the JSON the user is reading).
@@ -76,6 +80,7 @@ export default function ResponsePanel({
   error,
   apiBaseUrl = "",
   onFollowLink,
+  planLink,
   navStack,
   onNavBack,
   onNavJumpTo,
@@ -198,6 +203,7 @@ export default function ResponsePanel({
                         apiBaseUrl={apiBaseUrl}
                         currentUrl={response.request?.url}
                         onFollow={onFollowLink}
+                        planLink={planLink}
                       />
                     ),
                   },

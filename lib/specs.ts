@@ -27,10 +27,13 @@ const EXCLUDED_APIS: string[] = constants.EXCLUDED_APIS;
 export const SPECS_CHANGED_EVENT = "packrest:specs-changed";
 
 const docCache = new Map<string, OpenApiDocument>();
+// Concurrent first loads (sidebar, page, every RequestBuilder) share one parse.
+const inflight = new Map<string, Promise<OpenApiDocument | null>>();
 let listCache: string[] | null = null;
 
 export function resetSpecCache(): void {
   docCache.clear();
+  inflight.clear();
   listCache = null;
   if (typeof window !== "undefined")
     window.dispatchEvent(new Event(SPECS_CHANGED_EVENT));
@@ -53,6 +56,16 @@ export async function listApis(): Promise<string[]> {
 export async function loadSpec(apiId: string): Promise<OpenApiDocument | null> {
   const cached = docCache.get(apiId);
   if (cached) return cached;
+  const existing = inflight.get(apiId);
+  if (existing) return existing;
+  const pending: Promise<OpenApiDocument | null> = parseSpec(apiId).finally(() => {
+    if (inflight.get(apiId) === pending) inflight.delete(apiId);
+  });
+  inflight.set(apiId, pending);
+  return pending;
+}
+
+async function parseSpec(apiId: string): Promise<OpenApiDocument | null> {
   const raw = await readSpecFile(apiId);
   if (raw == null) return null;
   const parsed = yaml.load(raw) as OpenApiDocument;
@@ -142,6 +155,16 @@ export function findEndpoint(
   return (
     listEndpoints(doc, apiId).find((e) => e.operationId === operationId) ?? null
   );
+}
+
+export async function listAllEndpoints(): Promise<EndpointEntry[]> {
+  const ids = await listApis();
+  // One unparsable spec must not hide every other API's endpoints.
+  const docs = await Promise.all(ids.map((id) => loadSpec(id).catch(() => null)));
+  return ids.flatMap((apiId, i) => {
+    const doc = docs[i];
+    return doc ? listEndpoints(doc, apiId) : [];
+  });
 }
 
 function synthesizeOperationId(method: string, pathKey: string): string {

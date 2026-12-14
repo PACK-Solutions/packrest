@@ -15,6 +15,12 @@ obtention d'un token OAuth2 → exécution → panneau de réponse.
 - **Token OAuth2 à scopes** — les scopes requis sont pré-cochés, le token
   s'obtient en un clic (flux Client Credentials).
 - **Navigation HAL** — suivez les `_links` d'une réponse, même d'une API à l'autre.
+  Un lien qui désigne une action (ex. `submit`, en POST d'après le contrat)
+  s'exécute avec sa méthode après confirmation, ou ouvre son formulaire s'il
+  attend un corps.
+- **Documentation Scalar** — chaque API se lit aussi en documentation de
+  référence (bouton « Documentation Scalar » sur la page de l'API), en
+  complément de la liste des endpoints.
 - **Inspecteur de token JWT** — décodez et vérifiez le token en cours.
 - **Corps multipart / form-data** avec upload de fichier, réponses binaires
   téléchargeables.

@@ -121,7 +121,10 @@ function Endpoint() {
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
+      {/* A cached spec skips the skeleton, so without a key the previous
+          operation's form, response and seed effect would carry over. */}
       <RequestBuilder
+        key={`${apiId}/${entry.operationId}`}
         apiId={apiId}
         apiTitle={spec.info.title}
         method={entry.method.toUpperCase()}

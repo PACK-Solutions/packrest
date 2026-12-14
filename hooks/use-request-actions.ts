@@ -70,13 +70,19 @@ function buildExportParams(i: ActionInputs): BrunoParam[] {
   return params;
 }
 
+// A followed HAL link is always sent without a body, even a POST action: the
+// body schema and values belong to the operation, not to the link.
+function sendsBody(i: ActionInputs): boolean {
+  return wantsBodyFor(i.effective.method) && !i.isFollowing;
+}
+
 function buildBrunoRequest(i: ActionInputs): BrunoRequest {
-  const wantsBody = wantsBodyFor(i.effective.method);
+  const wantsBody = sendsBody(i);
   // Bruno's opencollection body model here is json/text only — a binary
   // multipart upload can't round-trip through the YAML. Export the request
   // shape without the body and note it so the user re-attaches the file in
   // Bruno rather than shipping a misleading JSON body.
-  const asMultipart = wantsBody && i.isMultipart && !i.isFollowing;
+  const asMultipart = wantsBody && i.isMultipart;
   const docs = asMultipart
     ? [
         i.operation.summary,
@@ -110,10 +116,8 @@ function buildBrunoRequest(i: ActionInputs): BrunoRequest {
 
 function buildCurlCommand(i: ActionInputs): string {
   const headers = i.buildLiveHeaders(i.customHeaders);
-  const wantsBody = wantsBodyFor(i.effective.method);
-  // A multipart upload only applies to the operation request, not to a
-  // followed GET (isFollowing collapses effective.method to GET).
-  const asMultipart = wantsBody && i.isMultipart && !i.isFollowing;
+  const wantsBody = sendsBody(i);
+  const asMultipart = wantsBody && i.isMultipart;
   // Mirror run(): an op that declares a JSON body sends `{}` when empty, so the
   // preview must too (otherwise the curl omits the body upstream).
   const jsonBody =
