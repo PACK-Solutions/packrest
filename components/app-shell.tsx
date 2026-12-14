@@ -157,9 +157,10 @@ function NavBody({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [apiFilter, setApiFilter] = React.useState("");
-  // An API is "active" while viewing its endpoint list or one of its endpoints.
+  // An API is "active" while viewing its endpoint list, its Scalar
+  // documentation or one of its endpoints.
   const activeApiId =
-    pathname === "/api-view"
+    pathname === "/api-view" || pathname === "/api-docs"
       ? searchParams.get("id")
       : pathname === "/endpoint"
         ? searchParams.get("api")

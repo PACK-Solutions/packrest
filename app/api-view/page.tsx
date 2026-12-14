@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, BookOpen, Search } from "lucide-react";
 
 import {
   Breadcrumb,
@@ -166,7 +166,12 @@ function ApiView() {
               )}
             </p>
           </div>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/api-docs?id=${encodeURIComponent(apiId)}`}>
+                <BookOpen className="size-4" /> Documentation Scalar
+              </Link>
+            </Button>
             <BrunoExportButton apiId={apiId} title={spec.info.title} />
           </div>
         </div>
