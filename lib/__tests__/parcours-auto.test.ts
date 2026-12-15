@@ -102,12 +102,16 @@ function mockCall(
 }
 
 function collectingCallbacks() {
-  const done: Array<{ id: string; produced: ContextValues; hasDraft: boolean }> =
-    [];
+  const done: Array<{
+    id: string;
+    produced: ContextValues;
+    hasDraft: boolean;
+    skipped: boolean;
+  }> = [];
   const cb: AutoRunCallbacks = {
     onStepStart: () => {},
-    onStepDone: (s, produced, draft) =>
-      done.push({ id: s.id, produced, hasDraft: !!draft }),
+    onStepDone: (s, produced, draft, skipped) =>
+      done.push({ id: s.id, produced, hasDraft: !!draft, skipped: !!skipped }),
   };
   return { cb, done };
 }
@@ -822,8 +826,10 @@ describe("runParcoursAuto", () => {
     const optionalIds = DEF.steps.filter((s) => s.optional).map((s) => s.id);
     for (const id of ["person-address-correspondence", "person-fatca", "person-crs"]) {
       expect(optionalIds).toContain(id);
-      expect(done.some((d) => d.id === id && !d.hasDraft)).toBe(true);
+      expect(done.some((d) => d.id === id && !d.hasDraft && d.skipped)).toBe(true);
     }
+    // Executed steps are never reported as skipped.
+    expect(done.find((d) => d.id === "create-individual")?.skipped).toBe(false);
     // list-products stays NOT done (the user must confirm the pick).
     expect(done.some((d) => d.id === "list-products")).toBe(false);
     // Calls in parcours order, no optional operation ran twice.

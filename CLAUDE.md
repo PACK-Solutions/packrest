@@ -126,6 +126,11 @@ http/dialog) are unavailable there — see the fallback note below.
   - `github.ts` (GitHub Releases update check), `app-version.ts` (running app
     version), `opener.ts` (open URL in OS browser), `status-help.ts` (HTTP
     status explanations for ResponsePanel + `/help`).
+  - `problem-details.ts` — reads the contracts' `ValidationProblemDetails`
+    (`errors[]` of `{code, detail, pointer}`, RFC 6901 pointers) into body
+    json-paths. RequestBuilder feeds them to `FieldErrorsContext`, so
+    `SchemaField` marks the rejected fields and ResponsePanel lists them with
+    « Aller au champ ».
   - `xlsx.ts` — dependency-free client-side `.xlsx` workbook builder (flattens
     a JSON response to rows) behind `ResponseExportButton`.
   - `json-path.ts` — leaf-path addressing (`parsePath`/`getAtPath`/`setAtPath`/
@@ -163,6 +168,9 @@ http/dialog) are unavailable there — see the fallback note below.
     by `seedSnapshot`, keyed by path), so `draftWithoutSeededFields` can refresh an
     untouched pre-fill from the live context while keeping whatever the user typed
     over — per leaf, so one edited leaf of an object doesn't pin its siblings.
+    `ParcoursState.skipped` is the subset of `done` completed without a call
+    (« Passer », an unticked optional step in auto mode); the stepper shows those
+    as « passée », never as executed.
   - `parcours-auto.ts` — the semi/auto runner. A step's body is
     `deepMerge(sampleFromSchema(…), seed, AUTO_PLAN override)`: the CONTRACT first,
     then the context ids, then the overrides. `AUTO_PLAN` therefore holds only what
@@ -254,3 +262,13 @@ there.
   the GitLab PAT live in the app-data store (`packrest.json`), unencrypted —
   same protection level as the previous localStorage / gitignored file. A
   hardened build would move secrets to the OS keychain.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

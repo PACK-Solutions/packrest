@@ -71,7 +71,12 @@ import {
 } from "@/lib/design";
 import { openUrl } from "@/lib/opener";
 import { clearToken } from "@/lib/token";
-import { useAppVersion, useSpecsTag, specsTagLabel } from "@/hooks/use-app-info";
+import {
+  useAppVersion,
+  useHasSpecs,
+  useSpecsTag,
+  specsTagLabel,
+} from "@/hooks/use-app-info";
 import { useUpdateOutcome } from "@/hooks/use-update-notifier";
 import { pickDirectory } from "@/lib/dialog";
 import { cn } from "@/lib/utils";
@@ -941,6 +946,7 @@ export default function SettingsPage() {
 function AboutUpdateCard({ gitlabConnected }: { gitlabConnected: boolean }) {
   const appVersion = useAppVersion();
   const specsTag = useSpecsTag();
+  const hasSpecs = useHasSpecs();
   // Shared session check (same source as the sidebar dot): the available
   // version shows without a manual click, and self-corrects on SPECS_CHANGED.
   const { outcome, checking, recheck } = useUpdateOutcome();
@@ -1050,7 +1056,7 @@ function AboutUpdateCard({ gitlabConnected }: { gitlabConnected: boolean }) {
           <div className="flex flex-wrap items-center gap-2">
             <GitBranch className="text-muted-foreground size-3.5" />
             <span className="text-xs font-semibold">Contrats d&apos;API</span>
-            <span className="font-mono text-xs">{specsTagLabel(specsTag)}</span>
+            <span className="font-mono text-xs">{specsTagLabel(specsTag, hasSpecs)}</span>
             {specsTag?.releasedAt && (
               <span className="text-muted-foreground text-[11px]">
                 · release du {formatReleaseDate(specsTag.releasedAt)}
@@ -1062,7 +1068,12 @@ function AboutUpdateCard({ gitlabConnected }: { gitlabConnected: boolean }) {
             l&apos;application. Synchronisées depuis les releases GitLab —
             indépendantes de la version de l&apos;application.
           </p>
-          {!specsTag ? (
+          {!specsTag && hasSpecs === false ? (
+            <p className="text-muted-foreground text-[11px]">
+              Aucun contrat synchronisé pour l&apos;instant : lancez une
+              synchronisation (section « Release GitLab » ci-dessous).
+            </p>
+          ) : !specsTag ? (
             <p className="text-muted-foreground text-[11px]">
               Specs synchronisées depuis un dossier local — aucune version à
               comparer.

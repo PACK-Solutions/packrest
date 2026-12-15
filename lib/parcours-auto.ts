@@ -481,11 +481,13 @@ export interface AutoRunCallbacks {
   onStepStart: (step: ParcoursStep) => void;
   /** Fired after each completed (or skipped) step so the page can advance its
    *  state; `draft` carries the request actually sent (inspectable/replayable
-   *  in the RequestBuilder). */
+   *  in the RequestBuilder). `skipped` marks an optional step left unticked,
+   *  completed without a call. */
   onStepDone: (
     step: ParcoursStep,
     produced: ContextValues,
     draft?: StepDraft,
+    skipped?: boolean,
   ) => void;
   /** The built body doesn't fit the synced contract. Reported before the call is
    *  made and never fatal — the point is to name the drift (a renamed field, a
@@ -588,10 +590,14 @@ export async function runParcoursAuto(
   // is marked done without a call.
   const optIn = new Set(snapshot.autoOptional ?? []);
 
-  const markDone = (step: ParcoursStep, produced: ContextValues, draft?: StepDraft) => {
+  const markDone = (
+    step: ParcoursStep,
+    produced: ContextValues,
+    opts: { draft?: StepDraft; skipped?: boolean } = {},
+  ) => {
     ctx.values = mergeContextValues(ctx.values, produced);
     done.add(step.id);
-    cb.onStepDone(step, produced, draft);
+    cb.onStepDone(step, produced, opts.draft, opts.skipped);
   };
 
   let current: ParcoursStep | null = null;
@@ -637,7 +643,7 @@ export async function runParcoursAuto(
       // submit endpoint requires). Both are explicit: a body added to AUTO_PLAN
       // never enrols an optional step in every run by accident.
       if (optionalByChoice && !optIn.has(step.id)) {
-        markDone(step, {});
+        markDone(step, {}, { skipped: true });
         continue;
       }
 
@@ -749,7 +755,7 @@ export async function runParcoursAuto(
         // identity that finally succeeded so the context shows who was created.
         produced.person_name = ctx.identity.fullName;
       }
-      markDone(step, produced, toDraft(sent));
+      markDone(step, produced, { draft: toDraft(sent) });
       if (signal.aborted) return { kind: "cancelled", stepId: step.id };
     }
   } catch (e) {

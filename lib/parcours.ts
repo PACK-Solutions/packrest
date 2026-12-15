@@ -1051,6 +1051,10 @@ export interface ParcoursState {
   values: ContextValues;
   /** Step ids that have completed (executed 2xx or been skipped). */
   done: string[];
+  /** The subset of `done` completed WITHOUT a call (« Passer », or an optional
+   *  step the auto run left unticked), so the stepper doesn't present them as
+   *  executed. An id no longer in `done` is meaningless and ignored. */
+  skipped?: string[];
   /** The step currently open in the builder. */
   currentStepId: string;
   /** Per-step form drafts (keyed by step id) so a return doesn't wipe input. */
@@ -1233,16 +1237,25 @@ export function advanceState(
   def: ParcoursDef,
   completedStepId: string,
   produced: ContextValues,
+  opts: { skipped?: boolean } = {},
 ): ParcoursState {
   const done = state.done.includes(completedStepId)
     ? state.done
     : [...state.done, completedStepId];
+  const others = (state.skipped ?? []).filter((id) => id !== completedStepId);
+  const skipped = opts.skipped ? [...others, completedStepId] : others;
   const next =
     def.steps.find((s) => !done.includes(s.id))?.id ?? completedStepId;
   return {
     ...state,
     values: mergeContextValues(state.values, produced),
     done,
+    skipped,
     currentStepId: next,
   };
+}
+
+// The steps that count as passed over rather than executed.
+export function skippedStepIds(state: ParcoursState): string[] {
+  return (state.skipped ?? []).filter((id) => state.done.includes(id));
 }

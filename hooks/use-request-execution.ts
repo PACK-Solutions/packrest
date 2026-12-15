@@ -11,7 +11,12 @@
 
 import { useCallback, useRef, useState } from "react";
 import { executeRequest, type ProxyResponse } from "@/lib/http";
-import { recordResponseIds, type IdOrigin } from "@/lib/id-collector";
+import {
+  createdIdOf,
+  itemLabel,
+  recordResponseIds,
+  type IdOrigin,
+} from "@/lib/id-collector";
 import { buildMultipart } from "@/lib/multipart";
 import { isCustomEnvActive, type SavedHeader } from "@/lib/storage";
 import type { OpenApiOperation, JsonSchema } from "@/lib/types";
@@ -36,6 +41,11 @@ export function useRequestExecution(params: {
   // Operation's own response (set by run). The current displayed response is
   // either this or the top of `followStack` if non-empty.
   const [response, setResponse] = useState<ProxyResponse | null>(null);
+  // The resource that response created, judged on the request as sent (its
+  // path params) and the body the ID collector recorded from.
+  const [created, setCreated] = useState<{ id: string; name?: string } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   // True while a multipart request with at least one file is in flight. The
@@ -67,6 +77,7 @@ export function useRequestExecution(params: {
     setUploading(hasUpload);
     setError(null);
     setResponse(null);
+    setCreated(null);
     setFollowStack([]);
     try {
       const headers = p.buildLiveHeaders(p.customHeaders);
@@ -99,6 +110,8 @@ export function useRequestExecution(params: {
         },
         res,
       );
+      const createdId = createdIdOf(p.method, res, p.pathParamValues);
+      if (createdId) setCreated({ id: createdId, name: itemLabel(res.body) });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -124,6 +137,7 @@ export function useRequestExecution(params: {
 
   return {
     response,
+    created,
     error,
     running,
     uploading,

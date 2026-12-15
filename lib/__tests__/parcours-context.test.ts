@@ -13,6 +13,7 @@ import {
   isFutureDate,
   mergeContextValues,
   migrateContextValues,
+  skippedStepIds,
   SOUSCRIPTION_PARCOURS,
   type ContextValues,
   type ParcoursDef,
@@ -313,6 +314,39 @@ describe("advanceState clears stale contract-scoped ids", () => {
     const next = advanceState(state, def, "a", { contract_id: "c2" });
     expect(next.values.contract_id).toBe("c2");
     expect(next.values.premium_id).toBeUndefined();
+  });
+});
+
+describe("advanceState tracks skipped steps", () => {
+  const def: ParcoursDef = {
+    id: "test",
+    title: "t",
+    subtitle: "s",
+    steps: [
+      { id: "a", phase: "P", apiId: "x", operationId: "opA", title: "A" },
+      { id: "b", phase: "P", apiId: "x", operationId: "opB", title: "B", optional: true },
+    ],
+  };
+  const start = {
+    parcoursId: "test",
+    values: {} as ContextValues,
+    done: [] as string[],
+    currentStepId: "a",
+  };
+
+  it("lists a step passed without a call, and only as long as it is done", () => {
+    const skipped = advanceState(start, def, "b", {}, { skipped: true });
+    expect(skipped.done).toEqual(["b"]);
+    expect(skippedStepIds(skipped)).toEqual(["b"]);
+    // Un-completed (ticked for the auto run): no longer reported as skipped.
+    expect(skippedStepIds({ ...skipped, done: [] })).toEqual([]);
+  });
+
+  it("an executed run of a skipped step clears its skipped mark", () => {
+    const skipped = advanceState(start, def, "b", {}, { skipped: true });
+    const executed = advanceState(skipped, def, "b", {});
+    expect(executed.done).toEqual(["b"]);
+    expect(skippedStepIds(executed)).toEqual([]);
   });
 });
 

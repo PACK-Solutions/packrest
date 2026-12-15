@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import Field, { FieldHint, ConstraintBadges } from "@/components/Field";
+import Field, { FieldError, FieldHint, ConstraintBadges } from "@/components/Field";
 import type { JsonSchema } from "@/lib/types";
 import {
   collapseNullableVariants,
@@ -26,6 +26,7 @@ import { blankArrayItem, emptyValueFromSchema } from "@/lib/example-extractor";
 import { humanizeKey } from "@/lib/humanize";
 import { cn } from "@/lib/utils";
 import { useFieldOptions } from "@/components/FieldOptionsContext";
+import { FieldPathSegment, useFieldError } from "@/components/FieldErrorsContext";
 import FieldCombobox from "@/components/FieldCombobox";
 import IdPicker from "@/components/IdPicker";
 import { idFieldName, isIdField } from "@/lib/id-collector";
@@ -348,6 +349,7 @@ function ObjectField({
   hint?: string;
   required?: boolean;
 }) {
+  const fieldError = useFieldError();
   const props = schema.properties ?? {};
   const requiredSet = new Set(schema.required ?? []);
   // A required object's declared-required properties are genuinely required. An
@@ -381,7 +383,10 @@ function ObjectField({
         : { ...constProperties(props), ...next },
     );
   return (
-    <fieldset className="bg-muted/30 space-y-3 rounded-md border p-3">
+    <fieldset
+      className="bg-muted/30 space-y-3 rounded-md border p-3"
+      data-field-path={fieldError.path || undefined}
+    >
       {label && (
         <legend className="text-foreground px-1 text-xs font-semibold">
           {label}
@@ -390,17 +395,19 @@ function ObjectField({
       <div className="-mt-1">
         <FieldHint hint={hint} />
       </div>
+      {fieldError.error && <FieldError message={fieldError.error} />}
       {visible.map(([propName, sub]) => (
-        <SchemaField
-          key={propName}
-          schema={sub}
-          value={obj[propName]}
-          onChange={(next) => emit({ ...obj, [propName]: next })}
-          name={propName}
-          parentName={name}
-          required={childRequired(propName)}
-          declaredRequired={requiredSet.has(propName)}
-        />
+        <FieldPathSegment key={propName} segment={propName}>
+          <SchemaField
+            schema={sub}
+            value={obj[propName]}
+            onChange={(next) => emit({ ...obj, [propName]: next })}
+            name={propName}
+            parentName={name}
+            required={childRequired(propName)}
+            declaredRequired={requiredSet.has(propName)}
+          />
+        </FieldPathSegment>
       ))}
     </fieldset>
   );
@@ -460,17 +467,19 @@ function ArrayField({
             className="bg-card flex items-start gap-2 rounded-md border p-2"
           >
             <div className="flex-1">
-              <SchemaField
-                schema={itemSchema}
-                value={item}
-                onChange={(next) => {
-                  const copy = [...items];
-                  copy[idx] = next;
-                  onChange(copy);
-                }}
-                name={`#${idx}`}
-                arrayItem
-              />
+              <FieldPathSegment segment={idx}>
+                <SchemaField
+                  schema={itemSchema}
+                  value={item}
+                  onChange={(next) => {
+                    const copy = [...items];
+                    copy[idx] = next;
+                    onChange(copy);
+                  }}
+                  name={`#${idx}`}
+                  arrayItem
+                />
+              </FieldPathSegment>
             </div>
             <Button
               type="button"
@@ -765,7 +774,7 @@ function OneOfField({
   // `variants` array (avoids rendering SchemaField with an undefined schema).
   const chosen = variants[selectedIdx] ?? variants[0];
   return (
-    <Field label={label} hint={hint} required={required}>
+    <Field label={label} hint={hint} required={required} ignoreApiError>
       <div className="space-y-3">
         <div className="flex flex-wrap gap-1.5">
           {tags.map((t, i) => (

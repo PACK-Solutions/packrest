@@ -75,6 +75,13 @@ import { useRequestExecution } from "@/hooks/use-request-execution";
 import { useHalNavigation } from "@/hooks/use-hal-navigation";
 import { useLinkFollow } from "@/hooks/use-link-follow";
 import { useRequestActions } from "@/hooks/use-request-actions";
+import {
+  FieldErrorsProvider,
+  focusFieldPath,
+} from "@/components/FieldErrorsContext";
+import { parseIfJsonString } from "@/components/JsonView";
+import { fieldErrorMap, problemErrors } from "@/lib/problem-details";
+import { toast } from "sonner";
 
 // Static per-session; read once at module scope (guarded for prerender).
 const isMac =
@@ -297,6 +304,7 @@ export default function RequestBuilder(props: Props) {
   // stable, so the keyboard shortcut can depend on it directly.
   const {
     response,
+    created,
     error,
     running,
     uploading,
@@ -448,6 +456,43 @@ export default function RequestBuilder(props: Props) {
   }, [seedSignature]);
 
   const responseRef = useRef<HTMLDivElement>(null);
+
+  // A validation error the API returned on this form's own request marks the
+  // field it points at; « Aller au champ » in the response jumps there.
+  const formColumnRef = useRef<HTMLDivElement>(null);
+  const [requestTab, setRequestTab] = useState<string | undefined>();
+  const shownBody = useMemo(
+    () => (currentResponse ? parseIfJsonString(currentResponse.body) : null),
+    [currentResponse],
+  );
+  // Only a failed request has rejected fields: a 2xx body may carry its own
+  // domain `errors`.
+  const problems = useMemo(
+    () =>
+      currentResponse && currentResponse.status >= 400
+        ? problemErrors(shownBody)
+        : undefined,
+    [currentResponse, shownBody],
+  );
+  const ownFormResponse = !isFollowing && !!bodySchema;
+  const apiFieldErrors = useMemo(
+    () =>
+      ownFormResponse && problems
+        ? fieldErrorMap(problems)
+        : new Map<string, string>(),
+    [ownFormResponse, problems],
+  );
+
+  const goToField = useCallback((fieldPath: string) => {
+    setRequestTab("body");
+    // Let the body tab show before looking for the field in it.
+    requestAnimationFrame(() => {
+      if (!focusFieldPath(formColumnRef.current, fieldPath))
+        toast.info(
+          "Champ introuvable dans le formulaire : passez le corps en mode « Formulaire » pour le voir.",
+        );
+    });
+  }, []);
   const [credentialsOpen, setCredentialsOpen] = useState(false);
   const openCredentials = () => setCredentialsOpen(true);
   const credentialsMissing = useCredentialsConfigured() === false;
@@ -591,7 +636,7 @@ export default function RequestBuilder(props: Props) {
           the first card), the response column sticky + independently
           scrollable so it stays at eye level while the form scrolls. */}
       <div className="space-y-4 @min-[61rem]:grid @min-[61rem]:grid-cols-2 @min-[61rem]:items-start @min-[61rem]:gap-6 @min-[61rem]:space-y-0">
-        <div className="min-w-0 space-y-4">
+        <div ref={formColumnRef} className="min-w-0 space-y-4">
       {!simplified && (
       <Card>
         <CardHeader>
@@ -719,7 +764,10 @@ export default function RequestBuilder(props: Props) {
       <Card>
         <CardBody className="p-3">
           <IdPickerApiContext.Provider value={apiId}>
+            <FieldErrorsProvider errors={apiFieldErrors}>
             <Tabs
+              activeId={requestTab}
+              onChange={setRequestTab}
               // Keep every tab mounted so a body-tab `const` discriminator
               // (e.g. DecisionCreate's `outcome`) self-emits even when the form
               // opens on the Paramètres tab — otherwise the body ships as `{}`.
@@ -792,6 +840,7 @@ export default function RequestBuilder(props: Props) {
                   : []),
               ]}
             />
+            </FieldErrorsProvider>
           </IdPickerApiContext.Provider>
         </CardBody>
       </Card>
@@ -935,6 +984,9 @@ export default function RequestBuilder(props: Props) {
             onNavBack={navBack}
             onNavJumpTo={navJumpTo}
             onNavToOperation={navToOperation}
+            problems={problems}
+            created={isFollowing ? undefined : (created ?? undefined)}
+            onGoToField={ownFormResponse ? goToField : undefined}
           />
           </div>
           </div>

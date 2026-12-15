@@ -1,6 +1,6 @@
 [package]
 name = "packrest"
-version = "1.5.10"
+version = "1.5.11"
 description = "PackRest — client REST guidé pour les APIs PACK Solutions"
 authors = ["PACK Solutions"]
 edition = "2021"

@@ -17,6 +17,8 @@ export function isPreset(id: string): id is EnvPresetName {
 export interface EnvPreset {
   id: EnvPresetName;
   label: string;
+  /** Short name for running text and buttons (« Lancer sur Dev »). */
+  name: string;
   description: string;
   // Gateway origin without any path (e.g. https://dev…gravitee.cloud).
   host: string;
@@ -46,6 +48,7 @@ export const ENV_PRESETS: Record<EnvPresetName, EnvPreset> = {
   dev: {
     id: "dev",
     label: "Dev (Gravitee)",
+    name: "Dev",
     description:
       "Gateway de développement. Chaque API a son propre context path.",
     host: DEV_HOST,
@@ -56,6 +59,7 @@ export const ENV_PRESETS: Record<EnvPresetName, EnvPreset> = {
   rec: {
     id: "rec",
     label: "Recette (Gravitee)",
+    name: "Recette",
     description:
       "Gateway de recette. Mêmes paths que dev mais sur l'environnement rec.",
     host: REC_HOST,

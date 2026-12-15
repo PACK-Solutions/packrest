@@ -42,9 +42,9 @@ export default function Home() {
           Choisissez une API
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">
-          Toutes les APIs PACK Solutions, prêtes à être appelées depuis cette
-          application. Les formulaires sont générés à partir des contrats
-          OpenAPI.
+          {!loading && apis.length === 0
+            ? "Aucun contrat d'API n'est encore synchronisé : suivez les étapes ci-dessous pour charger les APIs PACK Solutions."
+            : "Toutes les APIs PACK Solutions, prêtes à être appelées depuis cette application. Les formulaires sont générés à partir des contrats OpenAPI."}
         </p>
       </header>
 

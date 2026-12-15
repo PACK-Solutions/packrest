@@ -87,6 +87,30 @@ function shortTitle(title: string): string {
   return title.replace(/\s*\(optionnel\)\s*$/i, "");
 }
 
+// The launch button and its hint. The environment is named because the run
+// creates real resources there.
+function launchCopy(
+  phase: AutoPhase,
+  envName: string | null,
+  stepTitle?: string,
+): { label: string; hint: string } {
+  const onEnv = envName ? ` sur ${envName}` : "";
+  if (phase === "paused-picker")
+    return {
+      label: `Continuer${onEnv}`,
+      hint: `Choisissez dans la liste sous l'étape « ${stepTitle ?? "…"} », puis continuez.`,
+    };
+  if (phase === "error")
+    return {
+      label: `Reprendre${onEnv}`,
+      hint: "L'exécution s'est arrêtée sur une erreur — corrigez l'étape ou reprenez avec de nouvelles données.",
+    };
+  return {
+    label: `Lancer le remplissage${onEnv}`,
+    hint: `Exécute les étapes restantes${onEnv} avec des données aléatoires — dont les étapes facultatives cochées ci-dessous ; s'arrête au choix du produit et aux pièces justificatives.`,
+  };
+}
+
 // Mode selector for the parcours + the launch/stop/resume controls of the fully
 // automatic run, and (in auto mode) the checklist of optional steps the run must
 // execute. Purely presentational: the mode value, the selection and the runner
@@ -103,13 +127,14 @@ export default function ParcoursModePanel({
   selectedOptional,
   onToggleOptional,
   drift = [],
+  envName,
 }: {
   mode: ParcoursMode;
   onModeChange: (mode: ParcoursMode) => void;
   /** Lock the selector while the auto-run drives the steps. */
   disabled?: boolean;
   autoPhase: AutoPhase;
-  /** Title of the step currently executing (auto running phase only). */
+  /** Title of the step executing (running) or awaiting a choice (paused-picker). */
   autoStepTitle?: string;
   onAutoStart: () => void;
   onAutoStop: () => void;
@@ -124,8 +149,12 @@ export default function ParcoursModePanel({
   /** Contract mismatches collected during the run (see `autoRequestIssues`).
    *  Purely informational — the run sent the request anyway. */
   drift?: AutoDriftEntry[];
+  /** The active environment, named on the launch button: the run creates real
+   *  resources there. Null until read. */
+  envName: string | null;
 }) {
   const active = MODES.find((m) => m.value === mode) ?? MODES[0];
+  const launch = launchCopy(autoPhase, envName, autoStepTitle);
   return (
     <Card>
       <CardBody className="space-y-2 p-3">
@@ -194,18 +223,10 @@ export default function ParcoursModePanel({
               className="w-full text-xs"
             >
               <Wand2 className="size-3" />
-              {autoPhase === "paused-picker"
-                ? "Continuer le remplissage auto"
-                : autoPhase === "error"
-                  ? "Reprendre le remplissage auto"
-                  : "Lancer le remplissage automatique"}
+              {launch.label}
             </Button>
             <p className="text-muted-foreground text-[11px] leading-snug">
-              {autoPhase === "paused-picker"
-                ? "Sélectionnez un produit ci-contre, puis reprenez."
-                : autoPhase === "error"
-                  ? "L'exécution s'est arrêtée sur une erreur — corrigez l'étape ou reprenez avec de nouvelles données."
-                  : "Exécute les étapes restantes avec des données aléatoires — dont les étapes facultatives cochées ci-dessous ; s'arrête au choix du produit et aux pièces justificatives."}
+              {launch.hint}
             </p>
           </>
         )}
@@ -239,7 +260,7 @@ export default function ParcoursModePanel({
               );
             })}
             <p className="text-muted-foreground text-[11px] leading-snug">
-              Décochée, une étape facultative est marquée comme faite sans appel
+              Décochée, une étape facultative est marquée « passée » sans appel
               d&apos;API — comme « Passer ». Cochez-la puis relancez pour l&apos;exécuter.
             </p>
           </div>

@@ -34,7 +34,12 @@ import { UuidGenerator } from "@/components/UuidGenerator";
 import { FieldGenerator } from "@/components/FieldGenerator";
 import { apiTheme } from "@/lib/design";
 import { listApiSummaries, SPECS_CHANGED_EVENT } from "@/lib/specs";
-import { useAppVersion, useSpecsTag, specsTagLabel } from "@/hooks/use-app-info";
+import {
+  useAppVersion,
+  useHasSpecs,
+  useSpecsTag,
+  specsTagLabel,
+} from "@/hooks/use-app-info";
 import {
   useUpdateNotifier,
   type UpdateAvailability,
@@ -275,6 +280,7 @@ function NavFooter({
 }) {
   const version = useAppVersion();
   const specsTag = useSpecsTag();
+  const hasSpecs = useHasSpecs();
 
   return (
     <div className="text-muted-foreground px-2 pb-2 text-[11px] leading-tight">
@@ -287,7 +293,7 @@ function NavFooter({
           Mise à jour disponible
         </Link>
       )}
-      <div className="mt-0.5">APIs : {specsTagLabel(specsTag)}</div>
+      <div className="mt-0.5">APIs : {specsTagLabel(specsTag, hasSpecs)}</div>
       {specsUpdate && (
         <Link
           href="/settings"

@@ -8,12 +8,16 @@
 import { useEffect, useState } from "react";
 import { getAppVersion } from "@/lib/app-version";
 import { getSpecsTag, type SpecsTag } from "@/lib/config";
-import { SPECS_CHANGED_EVENT } from "@/lib/specs";
+import { listApis, SPECS_CHANGED_EVENT } from "@/lib/specs";
 
 // Display label for the loaded specs' release: local-directory syncs have no
-// tag and read as "locales".
-export function specsTagLabel(tag: SpecsTag | null): string {
-  return tag?.tag ?? "locales";
+// tag and read as "locales"; a store holding no spec has nothing to label.
+export function specsTagLabel(
+  tag: SpecsTag | null,
+  hasSpecs: boolean | null,
+): string {
+  if (tag) return tag.tag;
+  return hasSpecs === false ? "aucune synchronisée" : "locales";
 }
 
 // The running app version (immutable per process — getAppVersion memoizes it).
@@ -50,4 +54,29 @@ export function useSpecsTag(): SpecsTag | null {
     };
   }, []);
   return tag;
+}
+
+// Whether the spec store holds at least one API (null until the first load),
+// refreshed after any sync.
+export function useHasSpecs(): boolean | null {
+  const [hasSpecs, setHasSpecs] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      listApis()
+        .then((ids) => {
+          if (!cancelled) setHasSpecs(ids.length > 0);
+        })
+        .catch(() => {
+          if (!cancelled) setHasSpecs(false);
+        });
+    };
+    load();
+    window.addEventListener(SPECS_CHANGED_EVENT, load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(SPECS_CHANGED_EVENT, load);
+    };
+  }, []);
+  return hasSpecs;
 }

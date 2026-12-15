@@ -205,8 +205,7 @@ export function recordResponseIds(
     );
     return;
   }
-  if (method !== "POST" || !isItem(res.body)) return;
-  const id = text(res.body.id);
+  const id = createdIdOf(method, res, src.pathParamValues);
   if (!id) return;
   recordCreatedId(
     {
@@ -220,6 +219,21 @@ export function recordResponseIds(
     },
     src.pathParamValues,
   );
+}
+
+// The id of the resource a 2xx POST created: its JSON body's `id`, unless that
+// id is one of the request's path params (submit, update, cancel… act on an
+// existing resource).
+export function createdIdOf(
+  method: string,
+  res: { status: number; body: unknown },
+  pathParamValues: string[],
+): string | undefined {
+  if (res.status < 200 || res.status >= 300) return undefined;
+  if (method.toUpperCase() !== "POST" || !isItem(res.body)) return undefined;
+  const id = text(res.body.id);
+  if (!id || pathParamValues.some((v) => v.trim() === id)) return undefined;
+  return id;
 }
 
 // A list endpoint ends in a static segment (`/funds`,

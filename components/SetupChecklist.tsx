@@ -7,7 +7,11 @@ import { Card, CardBody, CardHeader } from "@/components/Card";
 import CredentialsDialog from "@/components/CredentialsDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getGitlabConfigPublic, saveGitlabConfig } from "@/lib/config";
+import {
+  GITLAB_DEFAULT_PROJECT,
+  getGitlabConfigPublic,
+  saveGitlabConfig,
+} from "@/lib/config";
 import { latestSyncableRelease, syncFromGitlab } from "@/lib/gitlab";
 import { cn } from "@/lib/utils";
 
@@ -109,6 +113,7 @@ export default function SetupChecklist({
                 </Button>
               </div>
             )}
+            {!tokenDone && <GitlabTokenHowTo />}
           </Step>
           <Step
             n={2}
@@ -117,21 +122,29 @@ export default function SetupChecklist({
             description="Récupère la dernière version publiée. Vous pourrez en choisir une autre, ou un dossier local, dans Paramètres."
           >
             {!hasApis && (
-              <Button
-                size="sm"
-                onClick={syncLatest}
-                disabled={!tokenDone || syncing}
-              >
-                <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} />
-                {syncing ? "Synchronisation…" : "Synchroniser"}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={syncLatest}
+                  disabled={!tokenDone || syncing}
+                  aria-describedby={tokenDone ? undefined : "sync-needs-token"}
+                >
+                  <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} />
+                  {syncing ? "Synchronisation…" : "Synchroniser"}
+                </Button>
+                {!tokenDone && (
+                  <span id="sync-needs-token" className="text-muted-foreground text-xs">
+                    Disponible après l&apos;étape 1.
+                  </span>
+                )}
+              </div>
             )}
           </Step>
           <Step
             n={3}
             done={credentialsConfigured}
             title="Renseigner vos identifiants"
-            description="Le Client ID et le Client Secret de l'environnement choisi en haut à droite servent à obtenir le token de chaque requête."
+            description="Le Client ID et le Client Secret de l'environnement choisi en haut à droite servent à obtenir le token de chaque requête. Ils sont propres à chaque environnement : si vous ne les avez pas, demandez-les à la personne qui gère vos accès à l'API Gateway."
           >
             {!credentialsConfigured && (
               <Button
@@ -155,6 +168,36 @@ export default function SetupChecklist({
         />
       </CardBody>
     </Card>
+  );
+}
+
+// Mirrors the README's « Personal Access Token » option, the one that works
+// without being Maintainer of the openapi project.
+function GitlabTokenHowTo() {
+  return (
+    <details className="text-muted-foreground text-xs">
+      <summary className="text-foreground cursor-pointer font-medium">
+        Comment obtenir ce token ?
+      </summary>
+      <ol className="mt-1.5 list-decimal space-y-1 pl-5">
+        <li>
+          Dans GitLab, ouvrez votre avatar › <strong>Edit profile</strong> ›{" "}
+          <strong>Access Tokens</strong>.
+        </li>
+        <li>
+          Cochez uniquement le scope <code>read_api</code>, choisissez une date
+          d&apos;expiration, puis cliquez sur <strong>Create</strong>.
+        </li>
+        <li>
+          Copiez le token (il commence par <code>glpat-</code> et ne
+          s&apos;affiche qu&apos;une fois) et collez-le ci-dessus.
+        </li>
+      </ol>
+      <p className="mt-1.5">
+        Votre compte doit avoir au moins le rôle Reporter sur le projet{" "}
+        <code>{GITLAB_DEFAULT_PROJECT}</code>.
+      </p>
+    </details>
   );
 }
 

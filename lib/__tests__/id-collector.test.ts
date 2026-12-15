@@ -4,6 +4,7 @@ import {
   buildIdIndex,
   clearCollectedIds,
   collectedIdsFor,
+  createdIdOf,
   extractSeenItems,
   isCollectionPath,
   isIdField,
@@ -67,6 +68,19 @@ describe("recordCreatedId", () => {
       label: "Créer un contrat",
       operationId: "createContract",
     });
+  });
+});
+
+describe("createdIdOf", () => {
+  it("is the id of a 2xx POST body, string or number", () => {
+    expect(createdIdOf("post", { status: 201, body: { id: "p-1" } }, [])).toBe("p-1");
+    expect(createdIdOf("POST", { status: 201, body: { id: 42 } }, [])).toBe("42");
+  });
+
+  it("is undefined for an action on an existing resource, a GET or a failure", () => {
+    expect(createdIdOf("POST", { status: 200, body: { id: "p-1" } }, ["p-1"])).toBeUndefined();
+    expect(createdIdOf("GET", { status: 200, body: { id: "p-1" } }, [])).toBeUndefined();
+    expect(createdIdOf("POST", { status: 422, body: { id: "p-1" } }, [])).toBeUndefined();
   });
 });
 

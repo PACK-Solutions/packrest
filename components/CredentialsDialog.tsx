@@ -82,7 +82,9 @@ function CredentialsForm({ onSaved }: { onSaved: () => void }) {
         </DialogTitle>
         <DialogDescription>
           Ils servent à obtenir le token de chaque requête sur cet
-          environnement. Ils restent sur cette machine.
+          environnement. Ils restent sur cette machine. Si vous ne les avez
+          pas, demandez-les à la personne qui gère vos accès à l&apos;API
+          Gateway.
         </DialogDescription>
       </DialogHeader>
       <Field label="Client ID" required>

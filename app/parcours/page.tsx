@@ -34,8 +34,10 @@ import {
   FieldOptionsProvider,
   type FieldOptionsMap,
 } from "@/components/FieldOptionsContext";
+import { useActiveEnvName } from "@/hooks/use-active-env";
 import { fetchOperationJson } from "@/lib/operation-fetch";
 import { apiTheme } from "@/lib/design";
+import { cn } from "@/lib/utils";
 import {
   extractOAuth2,
   findEndpoint,
@@ -74,6 +76,7 @@ import {
   mergeContextValues,
   saveParcoursState,
   seedSnapshot,
+  skippedStepIds,
   type ContextKey,
   type ContextValues,
   type ParcoursState,
@@ -638,7 +641,13 @@ function Parcours() {
     if (!def || !activeStep) return;
     setState((prev) => {
       if (!prev) return prev;
-      const next = advanceState(prev, def, activeStep.id, {});
+      // « Passer » on a step already executed only moves on: it stays executed.
+      const executed =
+        prev.done.includes(activeStep.id) &&
+        !skippedStepIds(prev).includes(activeStep.id);
+      const next = advanceState(prev, def, activeStep.id, {}, {
+        skipped: !executed,
+      });
       saveParcoursState(next);
       return next;
     });
@@ -825,10 +834,12 @@ function Parcours() {
       {
         onStepStart: (step) =>
           setAutoStatus({ phase: "running", stepTitle: step.title }),
-        onStepDone: (step, produced, draft) => {
+        onStepDone: (step, produced, draft, skipped) => {
           setState((prev) => {
             if (!prev) return prev;
-            const advanced = advanceState(prev, def, step.id, produced);
+            const advanced = advanceState(prev, def, step.id, produced, {
+              skipped,
+            });
             const next = draft
               ? {
                   ...advanced,
@@ -851,7 +862,10 @@ function Parcours() {
           // picker — ParcoursSelect only renders for the active step.
           selectStep(result.stepId);
           setStepResponse({ stepId: result.stepId, res: result.res });
-          setAutoStatus({ phase: "paused-picker" });
+          setAutoStatus({
+            phase: "paused-picker",
+            stepTitle: def.steps.find((s) => s.id === result.stepId)?.title,
+          });
           break;
         case "reached-documents":
           setAutoStatus({ phase: "finished" });
@@ -889,6 +903,46 @@ function Parcours() {
   }, [def, state, selectStep]);
 
   const autoRunning = autoStatus.phase === "running";
+  const envName = useActiveEnvName();
+
+  // A picker step lists its options as soon as it opens, so the choice sits
+  // under the step card instead of waiting for a manual « Exécuter » further
+  // down. The builder stays available to refine the list with filters.
+  // Read through a ref: depending on the response would refire the effect when
+  // the step change clears the previous step's one, sending a second GET.
+  const [pickerLoad, setPickerLoad] = useState<{
+    stepId: string;
+    error?: string;
+  } | null>(null);
+  const stepResponseRef = useRef(stepResponse);
+  stepResponseRef.current = stepResponse;
+  useEffect(() => {
+    if (!activeStep?.selects || autoRunning) return;
+    if (stepResponseRef.current?.stepId === activeStep.id) return;
+    const stepId = activeStep.id;
+    let cancelled = false;
+    const fail = (detail: string) =>
+      setPickerLoad({
+        stepId,
+        error: `Liste non chargée (${detail}). Exécutez la requête ci-dessous pour voir le détail.`,
+      });
+    setPickerLoad({ stepId });
+    fetchOperationJson(activeStep.apiId, activeStep.operationId, {})
+      .then((res) => {
+        if (cancelled) return;
+        if (!res) return fail("opération introuvable dans les contrats");
+        if (!isSuccess(res)) return fail(`réponse ${res.status}`);
+        setPickerLoad(null);
+        setStepResponse((prev) => (prev?.stepId === stepId ? prev : { stepId, res }));
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) fail((e as Error).message);
+      });
+    return () => {
+      cancelled = true;
+      setPickerLoad(null);
+    };
+  }, [activeStep, autoRunning]);
 
   if (!def) {
     return (
@@ -1034,11 +1088,13 @@ function Parcours() {
                 selectedOptional={state.autoOptional ?? []}
                 onToggleOptional={toggleAutoOptional}
                 drift={autoDrift}
+                envName={envName}
               />
               <ParcoursStepper
                 def={def}
                 currentStepId={state.currentStepId}
                 done={state.done}
+                skipped={skippedStepIds(state)}
                 onSelect={selectStep}
                 disabled={autoRunning}
               />
@@ -1128,6 +1184,43 @@ function Parcours() {
               </Button>
             </div>
           )}
+
+          {activeStep?.selects &&
+            stepResponse &&
+            stepResponse.stepId === activeStep.id &&
+            isSuccess(stepResponse.res) &&
+            state && (
+              <ParcoursSelect
+                key={`picker-${activeStep.id}`}
+                title={`Sélectionnez : ${activeStep.title}`}
+                options={extractOptions(stepResponse.res.body, activeStep.selects)}
+                multiSelect={activeStep.selects.multiSelect}
+                selectedIds={
+                  activeStep.selects.multiSelect
+                    ? (state.values[activeStep.selects.key] ?? "")
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                    : state.values[activeStep.selects.key]
+                      ? [state.values[activeStep.selects.key] as string]
+                      : []
+                }
+                onConfirm={(ids) => onConfirm(activeStep, ids)}
+              />
+            )}
+          {activeStep?.selects &&
+            pickerLoad?.stepId === activeStep.id &&
+            stepResponse?.stepId !== activeStep.id && (
+              <p
+                role={pickerLoad.error ? "alert" : "status"}
+                className={cn(
+                  "text-xs",
+                  pickerLoad.error ? "text-destructive" : "text-muted-foreground",
+                )}
+              >
+                {pickerLoad.error ?? "Chargement de la liste…"}
+              </p>
+            )}
 
           {resolving && (
             <div
@@ -1272,30 +1365,6 @@ function Parcours() {
               )}
             </>
           )}
-
-          {activeStep?.selects &&
-            stepResponse &&
-            stepResponse.stepId === activeStep.id &&
-            isSuccess(stepResponse.res) &&
-            state && (
-              <ParcoursSelect
-                key={`picker-${activeStep.id}`}
-                title={`Sélectionnez : ${activeStep.title}`}
-                options={extractOptions(stepResponse.res.body, activeStep.selects)}
-                multiSelect={activeStep.selects.multiSelect}
-                selectedIds={
-                  activeStep.selects.multiSelect
-                    ? (state.values[activeStep.selects.key] ?? "")
-                        .split(",")
-                        .map((s) => s.trim())
-                        .filter(Boolean)
-                    : state.values[activeStep.selects.key]
-                      ? [state.values[activeStep.selects.key] as string]
-                      : []
-                }
-                onConfirm={(ids) => onConfirm(activeStep, ids)}
-              />
-            )}
         </div>
       </div>
     </div>

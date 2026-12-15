@@ -19,6 +19,9 @@ import { Button } from "@/components/ui/button";
 import type { ExportMeta } from "@/lib/xlsx";
 import { CODE_SURFACE, toneForStatusCode } from "@/lib/design";
 import { statusHelp } from "@/lib/status-help";
+import { humanizeKey } from "@/lib/humanize";
+import { isPlainObject, parsePath } from "@/lib/json-path";
+import type { ProblemErrors } from "@/lib/problem-details";
 import { cn } from "@/lib/utils";
 import {
   extractHalLinks,
@@ -59,6 +62,13 @@ interface Props {
   onNavToOperation?: () => void;
   // Request context (API / endpoint / query) embedded in the Excel export.
   exportMeta?: ExportMeta;
+  // The validation errors of the response shown (lib/problem-details).
+  problems?: ProblemErrors;
+  // The resource the form's own POST created (lib/id-collector createdIdOf).
+  created?: { id: string; name?: string };
+  // Focus the form field a validation error points at (body json-path). Unset
+  // when the response shown isn't the form's own (a followed HAL link).
+  onGoToField?: (path: string) => void;
 }
 
 // Default export filename derived from the request URL's last path segment
@@ -86,6 +96,9 @@ export default function ResponsePanel({
   onNavJumpTo,
   onNavToOperation,
   exportMeta,
+  problems,
+  created,
+  onGoToField,
 }: Props) {
   // Parse the body once here so BodyView and the Liens tab share the same
   // structured representation. Hooks must come before any conditional
@@ -162,7 +175,18 @@ export default function ResponsePanel({
             {help.action && (
               <p className="text-foreground/80 mt-1">→ {help.action}</p>
             )}
+            {problems && (
+              <ProblemList problems={problems} onGoToField={onGoToField} />
+            )}
           </div>
+        )}
+        {created && (
+          <CreatedBanner
+            id={created.id}
+            name={created.name}
+            className={cn(tone.soft, tone.border)}
+            titleClassName={tone.textStrong}
+          />
         )}
         {showNav && (
           <NavBreadcrumb
@@ -253,9 +277,13 @@ function BodyView({
   const isStructured =
     parsedBody !== null &&
     (typeof parsedBody === "object" || Array.isArray(parsedBody));
-  // Default to raw Json; the readable "Lisible" tree stays a toggle away
-  // (and is disabled when the body isn't structured).
-  const [view, setView] = useState<"json" | "tree">("json");
+  // Default to the readable "Lisible" tree; raw Json stays a toggle away. A
+  // body that isn't structured JSON can only show as Json.
+  const [view, setView] = useState<"json" | "tree">("tree");
+  const shown = isStructured ? view : "json";
+  // The top-level HAL links have their own « Liens » tab: in the readable view
+  // they'd be a block of raw URLs.
+  const treeValue = useMemo(() => withoutTopLevelLinks(parsedBody), [parsedBody]);
   const pretty = useMemo(() => {
     if (typeof parsedBody === "string") return parsedBody;
     try {
@@ -290,12 +318,12 @@ function BodyView({
     <div className="space-y-2 xl:flex xl:h-full xl:min-h-0 xl:flex-col">
       <div className="flex items-center gap-1.5">
         <ViewToggle
-          active={view === "json"}
+          active={shown === "json"}
           onClick={() => setView("json")}
           label="Json"
         />
         <ViewToggle
-          active={view === "tree"}
+          active={shown === "tree"}
           onClick={() => setView("tree")}
           label="Lisible"
           disabled={!isStructured}
@@ -327,9 +355,9 @@ function BodyView({
           </Button>
         </div>
       </div>
-      {view === "tree" && isStructured ? (
+      {shown === "tree" ? (
         <JsonTree
-          value={parsedBody}
+          value={treeValue}
           className="xl:max-h-none xl:min-h-0 xl:flex-1"
           linkResolver={linkResolver}
           onLinkClick={onLinkClick}
@@ -343,6 +371,108 @@ function BodyView({
           onLinkClick={onLinkClick}
           templatedDetector={isHalHrefPath}
         />
+      )}
+    </div>
+  );
+}
+
+function withoutTopLevelLinks(body: unknown): unknown {
+  if (!isPlainObject(body) || !isPlainObject(body._links)) return body;
+  const rest = { ...body };
+  delete rest._links;
+  return rest;
+}
+
+function CreatedBanner({
+  id,
+  name,
+  className,
+  titleClassName,
+}: {
+  id: string;
+  name?: string;
+  className?: string;
+  titleClassName?: string;
+}) {
+  return (
+    <div className={cn("rounded-md border px-3 py-2 text-xs", className)}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className={cn("font-semibold", titleClassName)}>Ressource créée</span>
+        <code className="font-mono break-all">{id}</code>
+        {name && <span className="text-muted-foreground">· {name}</span>}
+        <Button
+          variant="outline"
+          size="sm"
+          className="ml-auto h-6 text-xs"
+          onClick={() =>
+            navigator.clipboard.writeText(id).then(
+              () => toast.success("Identifiant copié"),
+              () => toast.error("Échec de la copie"),
+            )
+          }
+        >
+          <Copy className="size-3" /> Copier
+        </Button>
+      </div>
+      <p className="text-muted-foreground mt-1">
+        Il est proposé dans les champs d&apos;identifiant des autres formulaires
+        (bouton « Choisir un ID collecté »).
+      </p>
+    </div>
+  );
+}
+
+// « Birth › Date Of Birth », « Funds › #1 › Fund Id »: the labels the form
+// shows, array rows included (ArrayField names them `#${index}`).
+function fieldLabel(path: string): string {
+  return parsePath(path)
+    .map((seg) => humanizeKey(typeof seg === "number" ? `#${seg}` : seg))
+    .join(" › ");
+}
+
+function ProblemList({
+  problems,
+  onGoToField,
+}: {
+  problems: ProblemErrors;
+  onGoToField?: (path: string) => void;
+}) {
+  const { fields, general } = problems;
+  if (!fields.length && !general.length) return null;
+  return (
+    <div className="mt-2 space-y-1.5">
+      {fields.length > 0 && (
+        <>
+          <p className="text-foreground font-semibold">
+            {fields.length === 1
+              ? "1 champ refusé par l'API :"
+              : `${fields.length} champs refusés par l'API :`}
+          </p>
+          <ul className="space-y-1">
+            {fields.map((f, i) => (
+              <li key={`${f.path}-${i}`} className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-foreground font-medium">{fieldLabel(f.path)}</span>
+                <span className="text-muted-foreground">{f.detail}</span>
+                {onGoToField && (
+                  <button
+                    type="button"
+                    onClick={() => onGoToField(f.path)}
+                    className="text-primary font-medium underline underline-offset-2"
+                  >
+                    Aller au champ
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {general.length > 0 && (
+        <ul className="text-foreground/80 list-disc space-y-0.5 pl-4">
+          {general.map((g, i) => (
+            <li key={i}>{g}</li>
+          ))}
+        </ul>
       )}
     </div>
   );

@@ -7,6 +7,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import Markdown from "@/components/Markdown";
+import { useFieldError } from "@/components/FieldErrorsContext";
 import {
   describeConstraints,
   type ConstraintTone,
@@ -23,6 +24,9 @@ interface Props {
   meta?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** Leave the API's error to a nested field at the same path (a oneOf
+   *  branch selector wraps the chosen branch's own field). */
+  ignoreApiError?: boolean;
 }
 
 // Props the wrapped control may already carry that we need to preserve when
@@ -30,6 +34,7 @@ interface Props {
 type ControlProps = {
   id?: string;
   "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 };
 
 export default function Field({
@@ -39,13 +44,19 @@ export default function Field({
   meta,
   children,
   className = "",
+  ignoreApiError,
 }: Props) {
+  // Set inside a SchemaField body: its json-path, the target of « Aller au
+  // champ », and the API's error for it after the last request.
+  const { path: fieldPath, error: apiError } = useFieldError();
+  const error = ignoreApiError ? undefined : apiError;
   // Tie the label to its control programmatically (screen readers, `getByLabel`)
   // rather than relying on visual proximity. We inject the generated id into a
   // single element child, preserving any id/aria-describedby it already sets.
   const generatedId = useId();
   const hasHint = hint != null && hint !== "";
   const hintId = hasHint ? `${generatedId}-hint` : undefined;
+  const errorId = error ? `${generatedId}-error` : undefined;
 
   let control = children;
   let controlId = generatedId;
@@ -55,13 +66,18 @@ export default function Field({
     control = cloneElement(children, {
       id: controlId,
       "aria-describedby":
-        [existing["aria-describedby"], hintId].filter(Boolean).join(" ") ||
-        undefined,
+        [existing["aria-describedby"], errorId, hintId]
+          .filter(Boolean)
+          .join(" ") || undefined,
+      ...(error ? { "aria-invalid": true } : {}),
     });
   }
 
   return (
-    <div className={cn("space-y-1", className)}>
+    <div
+      className={cn("space-y-1", className)}
+      data-field-path={fieldPath || undefined}
+    >
       <div className="flex items-start justify-between gap-2">
         <Label htmlFor={controlId} className="shrink-0 text-xs font-semibold">
           {label}
@@ -73,9 +89,25 @@ export default function Field({
         </Label>
         {meta}
       </div>
-      <div>{control}</div>
+      <div
+        className={cn(
+          error &&
+            "[&_[role=combobox]]:border-destructive [&_input]:border-destructive",
+        )}
+      >
+        {control}
+      </div>
+      {error && <FieldError id={errorId} message={error} />}
       <FieldHint hint={hint} id={hintId} />
     </div>
+  );
+}
+
+export function FieldError({ id, message }: { id?: string; message: string }) {
+  return (
+    <p id={id} className="text-destructive text-xs">
+      Refusé par l&apos;API : {message}
+    </p>
   );
 }
 
